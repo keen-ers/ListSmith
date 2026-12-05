@@ -10,6 +10,8 @@ import NeverPlay from '../components/NeverPlay';
 import ServiceStatus from '../components/ServiceStatus';
 import LanguagePicker from '../components/LanguagePicker';
 import { KEYS, usePersisted } from '../lib/persist';
+import { forgetRhythm, RHYTHM_ON } from '../lib/rhythm';
+import CloudflareAI from '../components/CloudflareAI';
 import { getWeather, getZip, lastWeatherError, setZip, type Weather } from '../lib/weather';
 
 
@@ -17,6 +19,7 @@ export default function Settings() {
   const [user, setUser] = useState<Me | null>(null);
   useEffect(() => { me().then(setUser).catch(() => undefined); }, []);
   const [theme, setThemeState] = useState(getTheme());
+  const [rhythm, setRhythm] = usePersisted<boolean>(RHYTHM_ON, true);
   const pickTheme = (t: Partial<typeof theme>) => { const n = { ...theme, ...t }; setThemeState(n); setTheme(n); };
   const [langs, setLangs] = usePersisted<string[]>(KEYS.languages, []);
   const [zip, setZipState] = useState(getZip());
@@ -125,6 +128,17 @@ export default function Settings() {
       <NeverPlay />
 
       <ServiceStatus />
+
+      <CloudflareAI />
+
+      <section className="card stack">
+        <h2>Day and time memory</h2>
+        <p className="muted small">Suggests the vibes you usually make at this day and time.</p>
+        <div className="row wrap">
+          <label className="small"><input type="checkbox" id="rhythm-on" checked={rhythm} onChange={(e) => setRhythm(e.target.checked)} /> Remember my vibes by day and time</label>
+          <button className="ghost small" onClick={() => { if (confirm('Forget every vibe it has remembered, on all your devices?')) forgetRhythm(); }}>Forget what it remembered</button>
+        </div>
+      </section>
 
       <section className="card stack">
         <h2>Weather suggestions</h2>

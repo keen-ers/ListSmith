@@ -20,21 +20,22 @@ nav{font-size:14px;margin-bottom:24px}nav a{margin-right:14px}
 <ul>
   <li><b>Spotify</b>, through the Spotify developer app you connect: your profile, top artists and songs, followed artists, liked and recently played songs, the artists, albums and songs you import, and the playlists you save. ListSmith only creates or changes playlists when you ask it to.</li>
   <li><b>Google</b>: your email address (to show which account you're signed in with) and access to a hidden ListSmith folder in your Google Drive. ListSmith can't see or change any of your other Drive files.</li>
-  <li><b>Settings you enter</b>, such as your zip code for weather suggestions and your preferred languages.</li>
+  <li><b>Settings you enter</b>, such as your zip code for weather suggestions, your preferred languages, and your Cloudflare Account ID and API token if you add them.</li>
+  <li><b>Vibes by day and time</b>, if you leave it on: which vibes you built playlists from and when, so ListSmith can suggest them again at the same time of the week. Turn it off or clear it in Settings.</li>
 </ul>
 
 <h2>Where it's kept</h2>
 <ul>
   <li><b>In your browser</b> on each device you use.</li>
   <li><b>In your Google Drive</b>, in ListSmith's hidden app folder, so your other devices can sync. It counts toward your own Drive storage, and only you (through ListSmith) can read it.</li>
-  <li>Nothing is stored on ListSmith's server. When your Google sign-in is renewed, the renewal passes through a small server function that adds ListSmith's Google credentials and returns the result. It isn't saved.</li>
+  <li>Nothing is stored on ListSmith's server. If you connect your own Cloudflare account for AI features, a small 224-pixel copy of a photo you pick, or the vibe text you type into the AI vibe box, is sent through a small relay to Workers AI on your account, and only the result comes back. The relay keeps nothing, including your Cloudflare token. When your Google sign-in is renewed, the renewal passes through a small server function that adds ListSmith's Google credentials and returns the result. It isn't saved.</li>
 </ul>
 
 <h2>Services your browser contacts</h2>
 <p>To find audio data and genres, your browser contacts these services directly. They see your IP address and what's needed for the lookup, under their own privacy policies:</p>
 <ul>
   <li>ReccoBeats: Spotify song IDs, and 30-second preview clips for songs it has no data for</li>
-  <li>Deezer: song titles, artists and ISRC codes, to find previews</li>
+  <li>Deezer: song titles, artists and ISRC codes, to find previews; and your artists' names, to find similar artists in Discover</li>
   <li>MusicBrainz, Wikidata and Discogs: artist names and Spotify artist IDs, for genres</li>
   <li>Zippopotam.us and Open-Meteo: your zip code and its rough location, only if you set one</li>
 </ul>

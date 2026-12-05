@@ -10,8 +10,12 @@ import './styles/studio.css';
 import './styles/liner.css';
 import './styles/desk.css';
 import { applyTheme } from './lib/theme';
+import { captureSharedLink } from './lib/share';
 
 applyTheme();
+captureSharedLink(); // a friend's shared vibe link (#vibe=…)
+// A share link pasted into a tab where ListSmith is already open only changes the #hash, so start over to pick it up.
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#vibe=')) location.reload(); });
 
 // Ask the browser not to clear the library when disk space runs low.
 navigator.storage?.persist?.().catch(() => undefined);

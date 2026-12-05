@@ -147,3 +147,10 @@
   [data-style=liner] .tracks li { flex-wrap: wrap; row-gap: 0; }
   [data-style=liner] .tracks .row.tight { flex-basis: 100%; padding-left: 2.6rem; justify-content: flex-start; }
 }
+
+/* New panels: rules and ink, no rounded boxes */
+[data-style=liner] .find { border-radius: 0; background: transparent; border: 0; border-bottom: 1px solid var(--line); }
+[data-style=liner] .find img, [data-style=liner] .findimg { border-radius: 0; filter: grayscale(.35); }
+[data-style=liner] .findname { font-family: var(--font-display); font-weight: 600; }
+[data-style=liner] .qr, [data-style=liner] .photoread img { border-radius: 0; }
+[data-style=liner] .shared-in { box-shadow: none; border: 0; border-top: 3px solid var(--accent); }

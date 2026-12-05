@@ -9,6 +9,7 @@ import { autoFillGenres, clearGenreCache, hasDiscogs } from '../lib/genres';
 import { useLive } from '../lib/useLive';
 import LogBox, { Spinner } from '../components/LogBox';
 import LibraryStats from '../components/LibraryStats';
+import Discover from '../components/Discover';
 import Skeleton from '../components/Skeleton';
 import { useStyle } from '../lib/theme';
 import { vibeColors } from '../lib/cover';
@@ -81,7 +82,12 @@ export default function Library() {
 
   // Spotify and ReccoBeats run side by side: while one artist's audio features download,
   // the next artist's albums are already being fetched from Spotify.
+  // Artists added while an import is running wait here and go next.
+  const waiting = useRef<string[]>([]);
+  const running = useRef(false);
+  const importSoon = (id: string) => { if (running.current) waiting.current.push(id); else runImports([id]); };
   async function runImports(ids: string[]) {
+    running.current = true;
     setErr(''); setBusy(true); setLogs({});
     const report = (e: any) => {
       setErr(e instanceof RateLimitError
@@ -104,6 +110,8 @@ export default function Library() {
     // Artists whose tags gave no sub-genre get "Classic"/"Modern" from their release years, now that those are in (tags are cached, so no new calls).
     await autoFillGenres(ids, false).catch(() => undefined);
     setLogs((l) => ({ ...l, overall: undefined, info: 'Import finished.' }));
+    running.current = false;
+    if (waiting.current.length) { runImports(waiting.current.splice(0)); return; }
     setBusy(false);
   }
 
@@ -171,6 +179,8 @@ export default function Library() {
           <button disabled={busy} onClick={() => bulkAdd('followed')}>Artists I follow</button>
         </div>
       </section>
+
+      {artists.some((a) => a.importStatus === 'done') && <Discover crates={crates} onImport={importSoon} />}
 
       <section className="card stack">
         <div className="row wrap">
@@ -282,7 +292,7 @@ export default function Library() {
             })}
           </ul>
         )}
-        <p className="muted small">Separate sub-crates with commas. Hover a crate to see the genres it found. “Songs” counts songs with audio data.</p>
+        <p className="muted small">Separate sub-crates with commas. Hover a crate to see its genre tags. “Songs” counts songs with audio data.</p>
       </section>
       <LibraryStats />
     </div>

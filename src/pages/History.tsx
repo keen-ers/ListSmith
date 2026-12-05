@@ -47,7 +47,7 @@ export default function History() {
     <section className="card stack">
       <h2>Saved playlists</h2>
       {lists.length === 0 && <p className="muted">Playlists you save to Spotify show up here.</p>}
-      {lists.some((p) => p.settings) && <p className="muted small">Refresh remixes a playlist with the same settings, keeping pinned songs. Auto-refresh runs when you open the app.</p>}
+      {lists.some((p) => p.settings) && <p className="muted small">Refresh remakes a playlist with the same settings and keeps pinned songs. Auto-refresh runs when the app is open.</p>}
       {auto && <LogBox text={auto} busy className="small" />}
       <ul className={`results hist hist-${style}`}>
         {lists.map((p, i) => (

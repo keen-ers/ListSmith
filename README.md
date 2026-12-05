@@ -27,6 +27,12 @@ You need a Spotify Premium account and a Google account. Playing songs inside Li
 4. **Library:** search for a few artists, put them in a crate (such as `Country`), then click **Import**. Each artist takes about 10 to 30 seconds.
 5. **Vibe Builder:** pick a crate and a vibe, then **Generate**. Swap songs you don't want, then **Save to Spotify**.
 
+**More ways to start a vibe:** type it ("rainy Sunday coffee, 90 minutes"), pick a photo, start from songs or an album, or open a friend's **Share** link or QR code.
+
+**Discover:** the Library suggests similar artists you haven't added yet, with a sample and one-tap import.
+
+**Optional AI:** in **Settings → Cloudflare AI**, connect your own free Cloudflare account to let AI read what you type and recognize what's in photos. It runs on your account's free allowance (10,000 Neurons a day). Word matching works without it.
+
 **On your phone:** add the site to your home screen.
 
 - **iPhone:** in Safari, tap Share → **Add to Home Screen**, then sign in again from the icon.
@@ -101,9 +107,16 @@ After a code change, run `npm run deploy` again.
 | `src/lib/deezer.ts`, `clip.ts`, `bpm.ts` | Preview analysis for songs ReccoBeats doesn't have |
 | `src/lib/genres.ts` | Genres from Spotify, Wikidata, Discogs and MusicBrainz |
 | `src/lib/vibes.ts`, `generate.ts` | Vibe presets, scoring and playlist order |
+| `src/lib/vibetext.ts`, `aivibe.ts` | Typed vibes: word matching, and the optional AI reader |
+| `src/lib/photovibe.ts`, `scene.ts` | Vibes from a photo's colors, plus optional scene recognition |
+| `src/lib/share.ts` | Share links and QR codes |
+| `src/lib/discover.ts` | Similar artists from Deezer |
+| `src/lib/rhythm.ts`, `suggest.ts` | "For right now" suggestions, including vibes you usually make at this day and time |
+| `src/lib/cfai.ts` | Each user's own Cloudflare Workers AI account |
 | `src/lib/db.ts` | Browser database (IndexedDB via Dexie) |
 | `src/lib/sync.ts`, `drive.ts`, `google.ts` | Google Drive sync and sign-in |
-| `functions/api/google/` | Google token exchange, the only server code |
+| `functions/api/google/` | Google token exchange |
+| `functions/api/ai.ts` | Passes AI requests to the user's own Cloudflare account (stores nothing) |
 | `src/pages/` | Library, Vibe Builder, History and Settings |
 
 All music services and the weather are called straight from your browser.

@@ -85,8 +85,8 @@ function byWeather(w: Weather | null): Suggestion[] {
   return names.slice(0, 2).filter((n) => PRESETS.some((p) => p.name === n)).map((n) => ({ why, vibe: preset(n) }));
 }
 
-export function suggestNow(now: Date, playlists: SavedPlaylist[], saved: SavedVibe[], fromListening: Suggestion[], weather: Weather | null = null): Suggestion[] {
-  const all = [...byWeather(weather), ...byHabit(now, playlists, saved), ...byClock(now), ...fromListening];
+export function suggestNow(now: Date, playlists: SavedPlaylist[], saved: SavedVibe[], fromListening: Suggestion[], weather: Weather | null = null, fromRhythm: Suggestion[] = []): Suggestion[] {
+  const all = [...fromRhythm, ...byWeather(weather), ...byHabit(now, playlists, saved), ...byClock(now), ...fromListening];
   const seen = new Set<string>();
   return all.filter((s) => !seen.has(s.vibe.name) && seen.add(s.vibe.name)).slice(0, 4);
 }

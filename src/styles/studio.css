@@ -129,3 +129,6 @@
   [data-style=studio] .phead .ptitle { font-size: 1.35rem; }
   [data-style=studio] .preview { padding: 1rem; }
 }
+
+/* New panels */
+[data-style=studio] .find { background: var(--raise); border-color: transparent; border-radius: 14px; }

@@ -6,7 +6,7 @@
 // by record (the newest change wins). Since no two devices ever write the same file, a change can't
 // be lost to another device saving at the same moment.
 //   ls1.<device>.s00 … s15   library, split in 16 parts by artist (sx: audio data for songs outside it)
-//   ls1.<device>.meta        saved vibes, playlists, never-play list, deletions
+//   ls1.<device>.meta        saved vibes, playlists, never-play list, vibe history by day and time, deletions
 //   ls1.<device>.settings    settings
 //   ls1.wiped                written by "Delete my data", so other devices clear themselves too
 //   ls1.backup-…             a full copy, taken when the first device starts syncing
@@ -53,7 +53,7 @@ try { for (const k of Object.keys(localStorage)) if (k.startsWith('listsmith.syn
 // ---------- settings ----------
 // Every "listsmith.*" setting syncs, except these, which belong to this device or are just caches.
 const LOCAL_ONLY = ['listsmith.auth', 'listsmith.google', 'listsmith.deviceId', 'listsmith.drive.', 'listsmith.sync.', 'listsmith.weather',
-  'listsmith.device', 'listsmith.nowPlaying', 'listsmith.open.', 'listsmith.tab', 'listsmith.verifier', 'listsmith.gverifier', 'listsmith.gstate', 'listsmith.greturn', 'listsmith.googleSkip'];
+  'listsmith.device', 'listsmith.nowPlaying', 'listsmith.open.', 'listsmith.tab', 'listsmith.verifier', 'listsmith.gverifier', 'listsmith.gstate', 'listsmith.greturn', 'listsmith.googleSkip', 'listsmith.pendingShare'];
 const syncsSetting = (k: string) => k.startsWith('listsmith.') && !LOCAL_ONLY.some((p) => k === p || (p.endsWith('.') && k.startsWith(p)) || k.startsWith(`${p}.`));
 type Setting = { v: string | null; u: number };
 
@@ -92,7 +92,7 @@ const PARTS = 16, EXTRA = 16;
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h % PARTS; };
 const LIB = ['artists', 'albums', 'tracks', 'features'] as const;
 type LibName = typeof LIB[number];
-const META = ['playlists', 'vibes', 'blocks'] as const;
+const META = ['playlists', 'vibes', 'blocks', 'journal'] as const;
 const partName = (dev: string, n: number) => `ls1.${dev}.${n === EXTRA ? 'sx' : `s${String(n).padStart(2, '0')}`}`;
 const partNum = (name: string) => { const m = name.match(/\.s(\d\d|x)$/); return m ? (m[1] === 'x' ? EXTRA : Number(m[1])) : -1; };
 

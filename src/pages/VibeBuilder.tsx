@@ -1,16 +1,19 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { db, deleteSynced, type Artist, type Features, type SavedPlaylist, type SavedVibe, type Track } from '../lib/db';
+import { db, deleteSynced, type JournalRow, type Artist, type Features, type SavedPlaylist, type SavedVibe, type Track } from '../lib/db';
 import { customFrom, describeVibe, FLOW_LABELS, LABELS, PRESETS, presetOf, SCALE, type FeatureKey, type Flow, type Scored, type Vibe } from '../lib/vibes';
 import { importMany } from '../lib/importer';
 import { lastRange, loadPool, RANGE_LABELS, rememberRange, SOURCE_LABELS, type Pool, type PoolRange, type Source } from '../lib/listening';
 import { createPlaylist } from '../lib/spotify';
 import { type HolidayMode } from '../lib/filters';
 import { build, closestAlbums, crateOfTrack, gatherCandidates, MIN_SCORE, subsOfTrack as subsOfT, withHits, type AlbumPick, type Settings } from '../lib/generate';
-import { parseVibeText } from '../lib/vibetext';
+import { parseVibeText, type Parsed } from '../lib/vibetext';
+import { aiParseVibe } from '../lib/aivibe';
+import { AI_VIBEBOX, hasAI } from '../lib/cfai';
 import { withVisibleSubs } from '../lib/subvis';
 import { byRecentListening, suggestNow, type Suggestion } from '../lib/suggest';
 import SeedPicker from '../components/SeedPicker';
 import AlbumPicker from '../components/AlbumPicker';
+import PhotoPicker from '../components/PhotoPicker';
 import { canPlay } from '../lib/auth';
 import { addToQueue, getDevice, onState, playTracks } from '../lib/player';
 import { useLive } from '../lib/useLive';
@@ -30,9 +33,13 @@ import { unblock } from '../lib/blocks';
 import { blockedFrom, blockTrack, isBlocked } from '../lib/blocks';
 import type { Block } from '../lib/db';
 import { useStyle } from '../lib/theme';
+import { clearPendingShare, fromSettings, pendingShare, type SharedVibe } from '../lib/share';
+import { me } from '../lib/spotify';
+import { byRhythm, logVibeUse, RHYTHM_ON } from '../lib/rhythm';
 import { camelot, mmss, PreviewHead, RangeControl, stepLabel, VibePrompt } from '../components/Styled';
 // The vibe map only loads when you open it.
 const VibeMap = lazy(() => import('../components/VibeMap'));
+const SharePanel = lazy(() => import('../components/SharePanel'));
 
 type Lib = { artists: Artist[]; tracks: Track[]; features: Map<string, Features>; loaded?: boolean };
 
@@ -47,6 +54,8 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
 
   const savedVibes = useLive(() => db.vibes.toArray(), [], [] as SavedVibe[]);
   const savedLists = useLive(() => db.playlists.toArray(), [], [] as SavedPlaylist[]);
+  const journal = useLive(() => db.journal.toArray(), [], [] as JournalRow[]);
+  const [rhythm] = usePersisted<boolean>(RHYTHM_ON, true);
   const blockRows = useLive(() => db.blocks.toArray(), [], [] as Block[]);
   const blocked = useMemo(() => blockedFrom(blockRows), [blockRows]);
   const [blockMenu, setBlockMenu] = useState<string | null>(null);
@@ -70,6 +79,11 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   const [onboarded, setOnboarded] = usePersisted<boolean>(KEYS.onboarded, false);
   const [setup, setSetup] = useState(false);
   const [showMap, setShowMap] = useState(false);
+  const [showShare, setShowShare] = useState(false);
+  const [showPhoto, setShowPhoto] = useState(false);
+  const [incoming, setIncoming] = useState<SharedVibe | null>(() => pendingShare()); // a friend's shared vibe link
+  const [myName, setMyName] = useState<string | undefined>();
+  useEffect(() => { me().then((u) => setMyName(u.display_name)).catch(() => undefined); }, []);
   const [languages, setLanguages] = usePersisted<string[]>(KEYS.languages, []);
   const [open1, setOpen1] = usePersisted<boolean>('listsmith.open.step1', true);
   const [open2, setOpen2] = usePersisted<boolean>('listsmith.open.step2', true);
@@ -218,9 +232,21 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   }
 
   // Typed description → sliders, crates and options.
-  function applyTyped() {
+  const [aiBox, setAiBox] = usePersisted<boolean>(AI_VIBEBOX, false);
+  const useAI = aiBox && hasAI();
+  const [reading, setReading] = useState(false);
+  const [aiNote, setAiNote] = useState('');
+  async function applyTyped() {
+    if (!typed.trim() || reading) return;
     const crateSubs = Object.fromEntries(crates.map((c) => [c, subsOf(c)]));
-    const p = parseVibeText(typed, crateSubs);
+    let p: Parsed;
+    setAiNote('');
+    if (useAI) {
+      setReading(true);
+      try { p = await aiParseVibe(typed, crateSubs); }
+      catch (e: any) { p = parseVibeText(typed, crateSubs); setAiNote(`${e.message} Used word matching instead.`); }
+      setReading(false);
+    } else p = parseVibeText(typed, crateSubs);
     setUnderstood(p.understood); setUnknownWords(p.unknown);
     if (!p.understood.length) return;
     const onlyPreset = p.preset && p.understood.filter((u) => u.endsWith(' preset')).length === 1
@@ -242,7 +268,9 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
     if (p.years) setYears(p.years);
     if (p.perArtist) { setPerArtistOn(true); setPerArtist(p.perArtist); setSpacing(Math.max(spacing, 3)); }
   }
-  const suggestions = suggestNow(new Date(), savedLists, savedVibes, recentSugs, weather);
+  // Vibes you made on this day of the week around this time go first.
+  const rhythmSugs = rhythm ? byRhythm(new Date(), journal) : [];
+  const suggestions = suggestNow(new Date(), savedLists, savedVibes, recentSugs, weather, rhythmSugs);
 
   async function importMissing() {
     if (!pool?.missingArtists?.length) return;
@@ -265,6 +293,20 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   function resetAdvanced() {
     setOffSubs(new Set()); setSkipLive(true); setSkipRemix(true); setAllowExplicit(true); setHoliday('skip'); setYears(null);
     setPerArtistOn(false); setSpacing(1); setHits(0); setFlowOn(false); setWantAlbum(false); setAlbumPicks(null);
+  }
+  // A friend's shared vibe: their sliders, plus the genres you also have and their length and filters.
+  function useShared(sv: SharedVibe) {
+    setVibe(structuredClone(sv.vibe));
+    if (sv.crates) { setSource('crates'); setSelCrates(sv.crates.filter((c) => crates.includes(c))); setOffSubs(new Set()); }
+    if (sv.length) { setByTime(!!sv.byTime); sv.byTime ? setMinutes(sv.length) : setLength(Math.min(100, sv.length)); }
+    if (sv.flow !== undefined) { setFlowOn(!!sv.flow); if (sv.flow) setFlow(sv.flow); }
+    if (sv.years !== undefined) setYears(sv.years);
+    if (sv.explicit != null) setAllowExplicit(sv.explicit);
+    if (sv.holiday) setHoliday(sv.holiday);
+    if (sv.perArtist) { setPerArtistOn(true); setPerArtist(sv.perArtist); } else if (sv.length) setPerArtistOn(false);
+    if (sv.hits != null || sv.length) setHits(sv.hits ?? 0);
+    clearPendingShare(); setIncoming(null); setOpen2(true);
+    toast(`Using ${sv.from ? `${sv.from}'s` : 'the shared'} vibe “${sv.vibe.name}”.`);
   }
   function fromMap(r: { energy: [number, number]; valence: [number, number]; count: number }) {
     // The range reaches half a box past each edge, so every song inside the box scores well and close neighbors still count.
@@ -309,6 +351,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       // On a phone the preview is below everything, so bring it into view.
       if (window.matchMedia('(max-width: 860px)').matches) setTimeout(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
       const base = vibe.name === 'Custom' || vibe.name.endsWith('(custom)') ? described.name : vibe.name;
+      if (out.length) logVibeUse({ ...vibe, name: vibe.name === 'Custom' ? described.name : vibe.name }).catch(() => undefined); // remembered by day and time
       setName(`${base} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
       const total = out.reduce((a, s) => a + (s.track.durationMs || 0), 0) / 60000;
       if (byTime ? total < minutes - 5 : out.length < length) {
@@ -409,11 +452,18 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
             {style === 'desk' && <span className="caret" aria-hidden="true">&gt;</span>}
             <input id="vibe-text" className="grow" value={typed} placeholder="e.g. rainy Sunday coffee, mostly acoustic, 90 minutes"
               onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyTyped()} />
-            <button className={style === 'liner' || style === 'classic' ? '' : 'primary'} onClick={applyTyped} disabled={!typed.trim()}>Set it</button>
+            <button className={style === 'liner' || style === 'classic' ? '' : 'primary'} onClick={applyTyped} disabled={!typed.trim() || reading}>{reading ? <><Spinner />Reading…</> : 'Set it'}</button>
           </div>
           </VibePrompt>
+          {hasAI() && (
+            <span className="seg small readmode" role="group" aria-label="Read the vibe with">
+              <button className={!aiBox ? 'on' : ''} aria-pressed={!aiBox} onClick={() => setAiBox(false)}>Words</button>
+              <button className={aiBox ? 'on' : ''} aria-pressed={aiBox} onClick={() => setAiBox(true)}>AI</button>
+            </span>
+          )}
+          {aiNote && <p className="small muted">{aiNote}</p>}
           {understood && (understood.length
-            ? <p className="small"><span className="muted">Understood:</span> {understood.join(' · ')}
+            ? <p className="small"><span className="muted">{useAI && !aiNote ? 'AI read:' : 'Understood:'}</span> {understood.join(' · ')}
                 {unknownWords.length > 0 && <span className="muted"> · Skipped: {unknownWords.join(', ')}</span>}</p>
             : <p className="small muted">Didn't catch that. Try a mood, activity, time, decade or length, like “rainy Sunday” or “90s workout”.</p>)}
           {suggestions.length > 0 && (
@@ -434,6 +484,19 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
     <div className="builder">
       {style !== 'classic' && promptCard}
       <div className="stack builder-left">
+      {incoming && lib.loaded && (
+        <section className="card stack shared-in">
+          <h2>{incoming.from ? `${incoming.from} shared a vibe` : 'A vibe was shared with you'}</h2>
+          <p><b>{incoming.vibe.name}</b> <span className="muted">· {describeVibe(incoming.vibe).sentence}</span></p>
+          {!!incoming.crates?.length && (
+            <p className="small muted">Genres: {incoming.crates.map((c) => crates.includes(c) ? c : `${c} (you don't have this one)`).join(', ')}</p>
+          )}
+          <div className="row wrap">
+            <button className="primary" onClick={() => useShared(incoming)}>Use this vibe</button>
+            <button className="ghost" onClick={() => { clearPendingShare(); setIncoming(null); }}>No thanks</button>
+          </div>
+        </section>
+      )}
       <div className="modebar">
         <span className="small muted">{advanced ? 'All settings shown' : 'Just the essentials'}</span>
         <button className="switch" role="switch" aria-checked={advanced} onClick={() => setAdvanced(!advanced)}>
@@ -559,12 +622,21 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
           <button className={showSeeds || vibe.name.startsWith('More like') ? 'chip on' : 'chip'} onClick={() => { setShowSeeds(!showSeeds); setShowAlbum(false); }}>From songs…</button>
           <button className={showAlbum || vibe.name.startsWith('Like ') ? 'chip on' : 'chip'} onClick={() => { setShowAlbum(!showAlbum); setShowSeeds(false); }}>From album…</button>
           <button className={showMap || vibe.name === 'From the map' ? 'chip on' : 'chip'} aria-expanded={showMap} onClick={() => { setShowMap(!showMap); setShowSeeds(false); setShowAlbum(false); }}>Vibe map…</button>
+          <button className={showPhoto || vibe.name.startsWith('Photo: ') ? 'chip on' : 'chip'} aria-expanded={showPhoto} onClick={() => { setShowPhoto(!showPhoto); setShowSeeds(false); setShowAlbum(false); setShowMap(false); }}>From a photo…</button>
+          <button className={showShare ? 'chip on' : 'chip'} aria-expanded={showShare} onClick={() => setShowShare(!showShare)}>Share…</button>
         </div>
+        {showShare && (
+          <Suspense fallback={<LogBox text="Loading…" busy />}>
+            <SharePanel onClose={() => setShowShare(false)}
+              make={(opts) => fromSettings(settings, vibe.name === 'Custom' || vibe.name.endsWith('(custom)') ? (vibeName.trim() || described.name) : vibe.name, described.sentence, myName, opts)} />
+          </Suspense>
+        )}
         {showMap && (
           <Suspense fallback={<LogBox text="Loading the vibe map…" busy />}>
             <VibeMap songs={candidates.map((c) => ({ t: c.track, f: c.f }))} crateOf={crateOf} highlight={listIds} onPick={fromMap} onClose={() => setShowMap(false)} />
           </Suspense>
         )}
+        {showPhoto && <PhotoPicker onUse={(v) => { setVibe(v); setShowPhoto(false); }} onClose={() => setShowPhoto(false)} />}
         {showSeeds && <SeedPicker tracks={[...sourceTracks, ...lib.tracks]} features={lib.features} onUse={useSeeds} onClose={() => setShowSeeds(false)} />}
         {showAlbum && <AlbumPicker artists={lib.artists} features={lib.features} onUse={useAlbum} onClose={() => setShowAlbum(false)} />}
         {leaveOut && vibe.name.startsWith('Like ') && (
@@ -588,7 +660,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
           })}
         </div>}
 
-        {advanced && (vibe.name === 'Custom' || vibe.name.endsWith('(custom)') || vibe.name.startsWith('More like') || vibe.name === 'My Recent Sound') && (
+        {advanced && (vibe.name === 'Custom' || vibe.name.endsWith('(custom)') || vibe.name.startsWith('More like') || vibe.name.startsWith('Photo: ') || vibe.name === 'My Recent Sound') && (
           <div className="row wrap small">
             {editedSaved && <button className="primary" onClick={updateVibe}>Update ★ {editedSaved.name}</button>}
             <input id="vibe-name" className="grow" value={vibeName} onChange={(e) => setVibeName(e.target.value)} placeholder={described.name} />

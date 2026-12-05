@@ -6,7 +6,7 @@
 //     "120-130 bpm") and years ("90s", "2010 to 2015", "since 2018", "new", "throwback").
 //  2. Your crate and sub-crate names, longest first.
 //  3. A preset name ("sad hours", "road trip") sets the starting point.
-//  4. Vibe words and phrases (a few hundred), longest first, with plurals and -ing/-ed forms,
+//  4. Vibe words and phrases (about 900), longest first, with plurals and -ing/-ed forms,
 //     and near-misses like "energitic". "not", "no", "without" flip a word; "very" pushes it
 //     further; "a bit" or "kinda" softens it. "but", "and" or commas don't matter.
 //  5. Several words that touch the same slider are averaged, and a preset's own values count once.
@@ -75,17 +75,49 @@ const WORDS: [string[], Effect][] = [
   [['instrumental', 'instrumentals', 'no vocals', 'no lyrics', 'no words', 'without vocals', 'without lyrics', 'without words', 'ambient', 'soundtrack', 'lo-fi', 'lofi', 'lo fi', 'beats to study'], { f: { instrumentalness: 0.82, speechiness: 0.04 } }],
   [['vocals', 'vocal', 'lyrics', 'lyrical', 'storytelling', 'story songs', 'stories', 'voices', 'harmonies', 'harmony', 'choir'], { f: { instrumentalness: 0.02 } }],
   // ---------- other settings ----------
-  [['clean', 'clean versions', 'no explicit', 'not explicit', 'family friendly', 'family-friendly', 'kid friendly', 'kid-friendly', 'kids', 'children', 'radio edit', 'radio edits', 'no swearing', 'no cussing', 'no cursing', 'no bad words', 'work safe', 'safe for work', 'sfw', 'church', 'grandma'], { explicit: false, say: 'no explicit songs' }],
-  [['explicit', 'swearing', 'cussing', 'uncensored', 'nsfw', 'dirty'], { explicit: true, say: 'explicit OK' }],
-  [['christmas', 'xmas', 'holiday', 'holidays', 'festive', 'santa', 'jingle', 'hanukkah', 'thanksgiving'], { holiday: 'only', say: 'holiday songs only' }],
-  [['deep cuts', 'deep cut', 'hidden gems', 'hidden gem', 'underrated', 'underground', 'obscure', 'b sides', 'b-sides', 'album tracks', 'rare', 'rarities', 'lesser known', 'lesser-known', 'never heard', 'discover', 'discovery', 'something new', 'fresh finds'], { hits: -0.8, say: 'deep cuts' }],
-  [['hits', 'popular', 'biggest songs', 'best of', 'favorites', 'favourites', 'my favorites', 'greatest', 'greatest hits', 'radio hits', 'singles', 'bangers only', 'classics', 'staples', 'essentials', 'go-to', 'go to', 'most played', 'on repeat', 'top songs', 'all time', 'songs i love', 'i love', 'love these', 'my jams', 'my songs'], { hits: 0.8, say: 'your favorites' }],
-  [['build up', 'building', 'builds', 'ramp up', 'ramping up', 'warm up', 'warmup', 'warm-up', 'crescendo', 'gets faster', 'getting faster', 'climb', 'climbing'], { flow: 'build', say: 'builds up' }],
-  [['wind down', 'winding down', 'cool down', 'cooldown', 'cool-down', 'come down', 'comedown', 'ease off', 'easing', 'taper', 'fade out', 'end of night', 'end of the night'], { flow: 'winddown', f: { energy: 0.4 }, say: 'winds down' }],
-  [['peak', 'rise and fall', 'arc', 'journey', 'up and down'], { flow: 'arc', say: 'rises then falls' }],
-  [['shuffle', 'random', 'mixed', 'mix it up', 'all over'], { flow: 'even', say: 'even energy' }],
-  [['live versions', 'live recordings', 'live', 'concert', 'in concert', 'live shows'], { live: true, say: 'live versions OK' }],
-  [['variety', 'varied', 'diverse', 'different artists', 'lots of artists', 'many artists', 'no repeats', 'no repeat artists', 'one per artist', 'mix of artists'], { perArtist: 1, say: 'one song per artist' }],
+  // ---------- more moods ----------
+  [['heartfelt', 'emotional', 'vulnerable', 'raw emotion', 'tearjerker', 'tear jerker', 'touching', 'meaningful'], { f: { valence: 0.35, energy: 0.38, acousticness: 0.55 } }],
+  [['soulful', 'soul', 'gospel', 'bluesy', 'smoky', 'sultry', 'jazzy', 'jazz', 'lounge vibes', 'velvety'], { f: { energy: 0.42, acousticness: 0.55, danceability: 0.55 } }],
+  [['twangy', 'twang', 'honky tonk', 'honkytonk', 'dive bar', 'boot scootin', 'boot scooting', 'saloon', 'barn dance'], { f: { energy: 0.66, valence: 0.68, danceability: 0.66, acousticness: 0.45 } }],
+  [['worship', 'praise', 'prayer', 'prayerful', 'devotional', 'spiritual', 'reverent', 'sunday service', 'quiet time', 'hymns', 'hymn'], { f: { energy: 0.4, valence: 0.58, acousticness: 0.55 } }],
+  [['tired', 'exhausted', 'drained', 'worn out', 'burnt out', 'burned out', 'hungover', 'sick day', 'recovering', 'rest', 'resting', 'recharge'], { f: { energy: 0.28, valence: 0.5, acousticness: 0.6 } }],
+  [['bored', 'boredom', 'restless', 'antsy'], { f: { energy: 0.7, valence: 0.66 } }],
+  [['nervous', 'jittery', 'on edge', 'big day', 'interview', 'test day', 'game day'], { f: { energy: 0.62, valence: 0.62 }, say: 'steady and upbeat' }],
+  [['healing', 'moving on', 'getting over', 'self love', 'self-love', 'better days', 'fresh start', 'new beginnings', 'brand new day'], { f: { valence: 0.62, energy: 0.5 } }],
+  [['chaotic', 'frantic', 'hectic', 'unhinged', 'feral', 'mosh', 'moshing', 'headbang', 'headbanging', 'pit'], { f: { energy: 0.95, valence: 0.4, acousticness: 0.08 } }],
+  [['anthemic', 'stadium', 'arena', 'fist pumping', 'fist-pumping', 'big chorus', 'huge chorus', 'singalong chorus'], { f: { energy: 0.82, valence: 0.66, instrumentalness: 0.02 } }],
+  [['shoegaze', 'atmospheric', 'spacey', 'spacy', 'cosmic', 'starry', 'stargazing', 'under the stars', 'night sky'], { f: { energy: 0.35, valence: 0.45, instrumentalness: 0.3 } }],
+  [['majestic', 'sweeping', 'soaring', 'uplifting strings'], { f: { energy: 0.6, valence: 0.55, acousticness: 0.5 } }],
+  [['hooky', 'earworm', 'earworms', 'poppy', 'radio friendly', 'radio-friendly', 'singles'], { f: { valence: 0.7, danceability: 0.7, energy: 0.68 } }],
+  // ---------- more activities and places ----------
+  [['gardening', 'yard work', 'yardwork', 'mowing', 'mowing the lawn', 'painting', 'drawing', 'crafting', 'crafts', 'knitting', 'woodworking', 'garage', 'working on the truck', 'fixing'], { f: { energy: 0.55, valence: 0.66, acousticness: 0.45 } }],
+  [['fishing', 'hunting', 'camping', 'tailgate party', 'deer stand', 'out on the water', 'creek', 'river', 'lake house', 'pontoon'], { f: { energy: 0.5, valence: 0.66, acousticness: 0.6 } }],
+  [['farm', 'ranch', 'countryside', 'country roads', 'dirt road', 'dirt roads', 'small town', 'hometown', 'field', 'fields', 'pasture', 'barn'], { f: { energy: 0.55, valence: 0.64, acousticness: 0.6 } }],
+  [['mountains', 'mountain', 'forest', 'woods', 'desert', 'canyon', 'national park', 'outdoors', 'nature', 'trail'], { f: { energy: 0.48, valence: 0.6, acousticness: 0.62 } }],
+  [['ocean', 'seaside', 'coast', 'coastal', 'surf', 'surfing', 'waves', 'sandy', 'boardwalk'], { f: { valence: 0.75, energy: 0.6, acousticness: 0.45 } }],
+  [['city', 'downtown', 'urban', 'rooftop', 'skyline', 'subway', 'metro', 'streets', 'big city'], { f: { energy: 0.66, danceability: 0.68, acousticness: 0.2 } }],
+  [['bar', 'pub', 'brewery', 'happy hour', 'drinks', 'drinking', 'beer', 'beers', 'whiskey', 'shots'], { f: { energy: 0.7, valence: 0.7, danceability: 0.66 } }],
+  [['travel', 'traveling', 'travelling', 'flight', 'plane', 'airport', 'train', 'train ride', 'bus ride', 'long drive', 'adventure', 'wanderlust', 'exploring'], { f: { energy: 0.55, valence: 0.62, tempo: 112 } }],
+  [['skating', 'skateboarding', 'skate', 'snowboarding', 'skiing', 'bmx', 'dirt bike', 'four wheeling', 'mudding', 'off road', 'off-road'], { f: { energy: 0.86, valence: 0.62, tempo: 135 } }],
+  [['lunch', 'lunch break', 'noon', 'midafternoon', 'late afternoon', 'weekend', 'saturday', 'saturday morning', 'day off', 'free day'], { f: { energy: 0.58, valence: 0.7 } }],
+  [['monday', 'mondays', 'monday morning', 'back to work', 'grind', 'hustle', 'on the grind', 'get stuff done', 'getting stuff done', 'to do list'], { f: { energy: 0.68, valence: 0.6, tempo: 118 } }],
+  // ---------- more weather ----------
+  [['hot', 'heat', 'heat wave', 'heatwave', 'humid', 'sweaty', 'scorching'], { f: { energy: 0.7, valence: 0.72, danceability: 0.7 } }],
+  [['crisp', 'chilly', 'brisk', 'windy', 'breeze', 'cool evening', 'first frost'], { f: { energy: 0.45, valence: 0.55, acousticness: 0.55 } }],
+  [['clear skies', 'blue skies', 'beautiful day', 'nice day', 'perfect day'], { f: { valence: 0.8, energy: 0.62 } }],
+  // These change filters and options, so only clear, direct phrases count. Anything vaguer
+  // ("church", "kids", "festive", "variety") leaves your settings alone.
+  [['clean songs', 'clean versions', 'clean only', 'clean lyrics', 'keep it clean', 'no explicit', 'not explicit', 'nothing explicit', 'family friendly', 'family-friendly', 'kid friendly', 'kid-friendly', 'radio edit', 'radio edits', 'no swearing', 'no cussing', 'no cursing', 'no bad words', 'no profanity', 'safe for work', 'sfw'], { explicit: false, say: 'no explicit songs' }],
+  [['explicit ok', 'explicit is fine', 'explicit allowed', 'allow explicit', 'explicit songs', 'uncensored', 'nsfw'], { explicit: true, say: 'explicit OK' }],
+  [['christmas', 'xmas', 'christmas music', 'christmas songs', 'holiday music', 'holiday songs', 'hanukkah'], { holiday: 'only', say: 'holiday songs only' }],
+  [['deep cuts', 'deep cut', 'hidden gems', 'hidden gem', 'b sides', 'b-sides', 'album tracks', 'rarities', 'songs i never play', 'songs i rarely play'], { hits: -0.8, say: 'deep cuts' }],
+  [['my favorites', 'my favourites', 'favorites only', 'greatest hits', 'my top songs', 'most played', 'on repeat', 'songs i love', 'my go-to', 'my go to'], { hits: 0.8, say: 'your favorites' }],
+  [['build up', 'builds up', 'ramp up', 'ramping up', 'crescendo', 'gets faster', 'getting faster', 'starts slow'], { flow: 'build', say: 'builds up' }],
+  [['wind down', 'winding down', 'cool down', 'cooldown', 'cool-down', 'come down', 'comedown', 'ease off', 'taper off', 'fade out', 'end of night', 'end of the night'], { flow: 'winddown', f: { energy: 0.4 }, say: 'winds down' }],
+  [['rise and fall', 'warm up and cool down', 'up and down', 'peaks in the middle'], { flow: 'arc', say: 'rises then falls' }],
+  [['shuffle', 'mix it up', 'even energy'], { flow: 'even', say: 'even energy' }],
+  [['live versions', 'live recordings', 'live songs', 'in concert', 'live albums'], { live: true, say: 'live versions OK' }],
+  [['no repeats', 'no repeat artists', 'no artist twice', 'one per artist', 'one song per artist', 'one song each', 'one song from each', 'different artist every song'], { perArtist: 1, say: 'one song per artist' }],
 ];
 
 const BOOST = /\b(very|super|really|extra|so|ultra|most|max|maximum|extremely|incredibly|insanely|hella|mega|crazy|totally|fully|pure|all)\s+$/;
@@ -106,6 +138,7 @@ export type Parsed = {
   length?: { n: number; byTime: boolean };
   years?: [number, number]; // 0 / 9999 = open-ended
   understood: string[];
+  settings: string[]; // the part of `understood` that sets length, years, BPM, crates or filters (not the sound)
   unknown: string[]; // words it didn't use, so you can rephrase
 };
 
@@ -133,7 +166,8 @@ function close(a: string, b: string, max: number): boolean {
 /** `crates` maps each crate name to its sub-crates, so "outlaw country" or "hip-hop" picks them. */
 export function parseVibeText(input: string, crates: Record<string, string[]>, thisYear = new Date().getFullYear()): Parsed {
   let text = ` ${input.toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”"]/g, ' ').replace(/[,;!?.:()]+(?!\d)/g, ' , ').replace(/&/g, ' and ').replace(/\s+/g, ' ')} `;
-  const out: Parsed = { ranges: {}, crates: [], subs: {}, understood: [], unknown: [] };
+  const out: Parsed = { ranges: {}, crates: [], subs: {}, understood: [], settings: [], unknown: [] };
+  const setting = (x: string) => { out.understood.push(x); out.settings.push(x); };
   const used = (from: number, to: number) => { text = text.slice(0, from) + ' '.repeat(to - from) + text.slice(to); };
   const take = (re: RegExp) => { const m = text.match(re); if (m) used(m.index!, m.index! + m[0].length); return m; };
 
@@ -150,17 +184,17 @@ export function parseVibeText(input: string, crates: Record<string, string[]>, t
   }
   if (len && len.n > 0) {
     out.length = { n: Math.min(len.byTime ? 600 : 100, len.n), byTime: len.byTime };
-    out.understood.push(out.length.byTime ? `${out.length.n} minutes` : `${out.length.n} songs`);
+    setting(out.length.byTime ? `${out.length.n} minutes` : `${out.length.n} songs`);
   }
 
   // ---------- Tempo: "120 bpm", "120-130 bpm", "around 90 bpm" ----------
   if ((m = take(/\b(\d{2,3})\s*(?:-|to|–)\s*(\d{2,3})\s*bpm\b/))) {
     const lo = Math.min(+m[1], +m[2]), hi = Math.max(+m[1], +m[2]);
     out.ranges.tempo = { min: lo, max: hi, ideal: (lo + hi) / 2 };
-    out.understood.push(`${lo}–${hi} BPM`);
+    setting(`${lo}–${hi} BPM`);
   } else if ((m = take(/\b(\d{2,3})\s*bpm\b/))) {
     out.ranges.tempo = rangeAround('tempo', +m[1], 8);
-    out.understood.push(`${m[1]} BPM`);
+    setting(`${m[1]} BPM`);
   }
 
   // ---------- Crates and sub-crates from your own library, longest names first ----------
@@ -179,7 +213,7 @@ export function parseVibeText(input: string, crates: Record<string, string[]>, t
       if (!mm) continue;
       if (!out.crates.includes(n.crate)) out.crates.push(n.crate);
       if (n.sub) out.subs[n.crate] = [...(out.subs[n.crate] ?? []), n.sub];
-      out.understood.push(n.sub ? `${n.sub} (${n.crate})` : `${n.crate} crate`);
+      setting(n.sub ? `${n.sub} (${n.crate})` : `${n.crate} crate`);
       used(mm.index! + mm[1].length, mm.index! + mm[0].length);
       break;
     }
@@ -195,7 +229,7 @@ export function parseVibeText(input: string, crates: Record<string, string[]>, t
   else if ((m = take(/\b(?:in\s+)?((?:19|20)\d\d)\b/))) out.years = [+m[1], +m[1]];
   else if ((m = take(/\b(brand new|new releases?|new music|new songs|new stuff|newer songs|newer stuff|newest|latest|recent songs|recent releases|recently released|this year|modern)\b/))) out.years = m[1] === 'this year' ? [thisYear, thisYear] : m[1] === 'modern' ? [thisYear - 10, 9999] : [thisYear - 2, 9999];
   else if ((m = take(/\b(throwbacks?|old school|oldies|old songs|older songs|old stuff|classics?|vintage|retro)\b/))) out.years = [0, thisYear - (m[1] === 'oldies' || m[1] === 'vintage' ? 40 : 10)];
-  if (out.years) out.understood.push(out.years[1] === 9999 ? `released ${out.years[0]} or later` : out.years[0] === 0 ? `released ${out.years[1]} or earlier` : out.years[0] === out.years[1] ? `released in ${out.years[0]}` : `released ${out.years[0]}–${out.years[1]}`);
+  if (out.years) setting(out.years[1] === 9999 ? `released ${out.years[0]} or later` : out.years[0] === 0 ? `released ${out.years[1]} or earlier` : out.years[0] === out.years[1] ? `released in ${out.years[0]}` : `released ${out.years[0]}–${out.years[1]}`);
 
 
   // ---------- A preset by name: the starting point ----------
@@ -231,7 +265,8 @@ export function parseVibeText(input: string, crates: Record<string, string[]>, t
     if (e.flow && !neg) out.flow = e.flow;
     if (e.live != null) out.skipLive = neg ? true : !e.live;
     if (e.perArtist != null && !neg) out.perArtist = e.perArtist;
-    out.understood.push(neg ? `not ${shown}` : boost ? `very ${shown}` : soft ? `a bit ${shown}` : e.say && e.say !== p ? `${shown} (${e.say})` : shown);
+    const isSetting = e.explicit != null || e.holiday != null || e.hits != null || e.flow != null || e.live != null || e.perArtist != null;
+    (isSetting ? setting : (x: string) => out.understood.push(x))(neg ? `not ${shown}` : boost ? `very ${shown}` : soft ? `a bit ${shown}` : e.say && e.say !== p ? `${shown} (${e.say})` : shown);
   };
   const phrases = WORDS.flatMap(([ps, e]) => ps.map((p) => [p, e] as const)).sort((a, b) => b[0].length - a[0].length);
   const seenPhrase = new Set<string>();

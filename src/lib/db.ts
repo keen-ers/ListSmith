@@ -49,6 +49,7 @@ class ListSmithDB extends Dexie {
   get playlists(): Table<SavedPlaylist, string> { return this.table('playlists2'); }
   get blocks(): Table<Block, string> { return this.table('blocks'); }
   get vibes(): Table<SavedVibe, string> { return this.table('vibes2'); }
+  get journal(): Table<JournalRow, string> { return this.table('journal'); }
   tombstones!: Table<Tombstone, string>;
   kv!: Table<{ key: string; at: number; data: any }, string>; // this device only: cached Spotify lists, not synced
   constructor() {
@@ -88,18 +89,26 @@ class ListSmithDB extends Dexie {
     this.version(8).stores({ kv: 'key' });
     // v9: never-play lists.
     this.version(9).stores({ blocks: 'id, kind, _u' });
+    // v10: which vibes you used and when, for day-and-time suggestions (lib/rhythm.ts).
+    this.version(10).stores({ journal: 'id, kind, at, _u' });
   }
 }
 
 /** A never-play entry (lib/blocks.ts). id = "artist:<spotifyId>", "album:<id>" or "song:<id>". */
 export interface Block { id: string; kind: 'artist' | 'album' | 'song'; spotifyId: string; name: string; artistName?: string; artistId?: string; imageUrl?: string; addedAt: number }
 
+/** A vibe you built a playlist from, and when (lib/rhythm.ts). id = "use:<random>". */
+export interface JournalRow {
+  id: string; kind: 'use'; at: number;
+  vibe?: import('./vibes').Vibe;
+}
+
 export interface Tombstone { key: string; tbl: string; id: string; u: number }
 
 export const db = new ListSmithDB();
 
 // Tables that sync between devices, and the Dexie table that holds each one.
-export const SYNCED = { artists: 'artists', albums: 'albums', tracks: 'tracks', features: 'features', playlists: 'playlists2', vibes: 'vibes2', blocks: 'blocks' } as const;
+export const SYNCED = { artists: 'artists', albums: 'albums', tracks: 'tracks', features: 'features', playlists: 'playlists2', vibes: 'vibes2', blocks: 'blocks', journal: 'journal' } as const;
 export type SyncedName = keyof typeof SYNCED;
 export const syncTable = (name: SyncedName) => db.table(SYNCED[name]);
 

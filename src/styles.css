@@ -436,3 +436,24 @@ button.tno:hover b, button.tno:focus-visible b { display: grid; place-items: cen
 .sc-classic .sc-art { background: #f5f6f3; border: 1px solid #dde2dc; flex-direction: column; align-items: stretch; justify-content: center; gap: 5px; }
 .sc-classic .sc-art i { height: 8px; background: #dde2dc; border-radius: 4px; }
 .sc-classic .sc-art i:nth-child(1) { width: 45%; background: #2f6b4f; } .sc-classic .sc-art i:nth-child(3) { width: 70%; }
+
+/* Share a vibe, photo vibes, discovery (all styles; tweaks in each style file) */
+.sharebody { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.qr { width: 9.5rem; height: 9.5rem; flex: none; border-radius: 6px; border: 1px solid var(--line); }
+.sharelink { width: 100%; font-size: .8rem; font-family: var(--font-mono, ui-monospace, monospace); }
+.shared-in { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.shared-in h2 { margin: 0; }
+.photoinput { align-self: flex-start; }
+.photoread { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.photoread img { width: 8.5rem; max-height: 10rem; object-fit: cover; border-radius: 8px; flex: none; }
+.swatches { display: flex; gap: 4px; }
+.swatches i { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1px solid var(--line); }
+.discover h2 { margin: 0; }
+.findgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .6rem; }
+.find { display: flex; gap: .65rem; align-items: center; padding: .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.find img, .findimg { width: 3.6rem; height: 3.6rem; border-radius: 50%; object-fit: cover; flex: none; background: var(--soft); }
+.findname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.findacts { gap: .3rem; }
+.findacts button { padding: .25rem .6rem; }
+@media (max-width: 520px) { .qr { width: 8rem; height: 8rem; } }
+.readmode { align-self: flex-start; }
