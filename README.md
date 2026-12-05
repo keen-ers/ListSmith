@@ -8,7 +8,7 @@ Make Spotify playlists from a vibe, like "upbeat good-mood country", using songs
 - ReccoBeats provides audio features such as energy, mood and tempo.
 - Your library and settings are kept in your own Google Drive, in a hidden folder that only ListSmith can see. On a new device you just sign in with Google.
 
-Free and open source. Not affiliated with Spotify or Google.
+Free to use. Not affiliated with Spotify or Google.
 
 ## Getting started
 
@@ -117,4 +117,4 @@ All music services and the weather are called straight from your browser.
 
 ## License
 
-[MIT](LICENSE)
+[PolyForm Noncommercial 1.0.0](LICENSE). You can use, copy and change ListSmith for any noncommercial purpose. You can't sell it or use it to make money.
