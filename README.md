@@ -12,7 +12,7 @@ Free and open source. Not affiliated with Spotify or Google.
 
 ## Getting started
 
-You need a Spotify account and a Google account. Playing songs inside ListSmith needs Spotify Premium.
+You need a Spotify Premium account and a Google account. Playing songs inside ListSmith needs Spotify Premium.
 
 1. Open https://listsmith.pages.dev and tap **Sign in with Google**. You can skip this, but then your library stays on that one device.
 2. Tap **Set up my own Spotify app**. The app walks you through it, and it takes about 5 minutes:
