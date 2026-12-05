@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d0e11" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ListSmith" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>ListSmith</title>
+    <script>
+      // Apply the saved theme before anything draws.
+      try { var t = JSON.parse(localStorage.getItem('listsmith.theme') || '{}');
+        if (t.mode === 'light' || t.mode === 'dark') document.documentElement.dataset.theme = t.mode;
+        document.documentElement.dataset.accent = t.accent || 'auto';
+        document.documentElement.dataset.style = ({ classic: 1, studio: 1, liner: 1, desk: 1 })[t.style] ? t.style : 'studio'; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <footer class="credits muted small">Audio data from <a href="https://reccobeats.com" target="_blank" rel="noopener">ReccoBeats</a> and <a href="https://www.deezer.com" target="_blank" rel="noopener">Deezer</a> previews. · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></footer>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

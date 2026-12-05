@@ -1,0 +1,4 @@
+# Cloudflare Pages settings for ListSmith. See README, "Put it online".
+name = "listsmith"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-01-01"
