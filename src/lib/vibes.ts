@@ -120,6 +120,11 @@ function featureScore(key: FeatureKey, v: number, r: Range): number {
   return rangeScore(v, r, span);
 }
 
+/** True when every checked slider's value is inside its range (the Strict option). */
+export function inRanges(f: Features, vibe: Vibe): boolean {
+  return (Object.entries(vibe.ranges) as [FeatureKey, Range][]).every(([k, r]) => { const v = f[k]; return v == null || featureScore(k, v, r) >= 0.5; });
+}
+
 export function scoreTrack(f: Features, vibe: Vibe): number {
   if (f.status !== 'ok') return -Infinity;
   if ((f.speechiness ?? 0) > 0.33 || (f.liveness ?? 0) > 0.8) return -Infinity; // skits, talk, live recordings

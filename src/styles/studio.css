@@ -32,6 +32,7 @@
 [data-style=studio] .chip { background: var(--raise); border-color: transparent; }
 [data-style=studio] .chip.on { background: var(--accent); color: var(--accent-fg); }
 [data-style=studio] .chip.saved { background: var(--raise); border-color: transparent; }
+[data-style=studio] .chip.saved.on { background: var(--accent); color: var(--accent-fg); }
 [data-style=studio] .tab { border-radius: 10px; color: var(--muted); background: transparent; border-color: transparent; }
 [data-style=studio] .tab.active { background: var(--raise); color: var(--fg); }
 [data-style=studio] .tab.active .tabicon { stroke: var(--accent); }

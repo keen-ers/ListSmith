@@ -5,7 +5,7 @@ import { importMany } from '../lib/importer';
 import { lastRange, loadPool, RANGE_LABELS, rememberRange, SOURCE_LABELS, type Pool, type PoolRange, type Source } from '../lib/listening';
 import { createPlaylist } from '../lib/spotify';
 import { type HolidayMode } from '../lib/filters';
-import { build, closestAlbums, crateOfTrack, gatherCandidates, MIN_SCORE, subsOfTrack as subsOfT, withHits, type AlbumPick, type Settings } from '../lib/generate';
+import { build, closestAlbums, crateOfTrack, gatherCandidates, MIN_SCORE, minOf, STRICT_MAX, STRICT_MIN, subsOfTrack as subsOfT, withHits, type AlbumPick, type Settings } from '../lib/generate';
 import { parseVibeText, type Parsed } from '../lib/vibetext';
 import { aiParseVibe } from '../lib/aivibe';
 import { AI_VIBEBOX, hasAI } from '../lib/cfai';
@@ -64,10 +64,13 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   // Every song belongs to a crate: its artist's crate, "No crate", or "Not in library" (top songs by artists you haven't imported).
   const crateOf = (t: Track) => crateOfTrack(t, artistById);
   const subsOfTrack = (t: Track) => subsOfT(t, artistById);
-  const [selCrates, setSelCrates] = useState<string[]>([]);
-  const [offSubs, setOffSubs] = useState<Set<string>>(new Set()); // "Country::Outlaw Country" = switched off
-  const [subMode, setSubMode] = useState<'any' | 'strict'>('any');
-  const [source, setSource] = useState<Source>('crates');
+  const b = (k: string) => `listsmith.b.${k}`; // the builder's last-used settings
+  const [selCrates, setSelCrates] = usePersisted<string[]>(b('crates'), []);
+  const [offList, setOffList] = usePersisted<string[]>(b('offSubs'), []); // "Country::Outlaw Country" = switched off
+  const offSubs = useMemo(() => new Set(offList), [offList]);
+  const setOffSubs = (n: Set<string>) => setOffList([...n]);
+  const [subMode, setSubMode] = usePersisted<'any' | 'strict'>(b('subMode'), 'any');
+  const [source, setSource] = usePersisted<Source>(b('source'), 'crates');
   const [range, setRange_] = useState<PoolRange>(lastRange());
   const [pool, setPool] = useState<Pool | null>(null);
   const [poolMsg, setPoolMsg] = useState('');
@@ -96,16 +99,21 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   const [showCurve, setShowCurve] = usePersisted<boolean>(KEYS.showCurve, true);
   const [weather, setWeather] = useState<Weather | null>(null);
   useEffect(() => { getWeather().then(setWeather); }, []);
-  const [length, setLength] = useState(50);
-  const [minutes, setMinutes] = useState(90);
-  const [byTime, setByTime] = useState(false);
-  const [perArtist, setPerArtist] = useState(3);
-  const [perArtistOn, setPerArtistOn] = useState(false);
-  const [spacing, setSpacing] = useState(1);
-  const [hits, setHits] = useState(0);
-  const [flowOn, setFlowOn] = useState(false);
-  const [flow, setFlow] = useState<Flow>('arc');
+  const [length, setLength] = usePersisted<number>(b('length'), 50);
+  const [minutes, setMinutes] = usePersisted<number>(b('minutes'), 90);
+  const [byTime, setByTime] = usePersisted<boolean>(b('byTime'), false);
+  const [perArtist, setPerArtist] = usePersisted<number>(b('perArtist'), 3);
+  const [perArtistOn, setPerArtistOn] = usePersisted<boolean>(b('perArtistOn'), false);
+  const [spacing, setSpacing] = usePersisted<number>(b('spacing'), 1);
+  const [hits, setHits] = usePersisted<number>(b('hits'), 0);
+  const [flowOn, setFlowOn] = usePersisted<boolean>(b('flowOn'), false);
+  const [flow, setFlow] = usePersisted<Flow>(b('flow'), 'arc');
   const [pinned, setPinned] = usePersisted<string[]>(last('pinned'), []);
+  const [minScore, setMinScore] = usePersisted<number>('listsmith.minScore', MIN_SCORE);
+  const [strict, setStrict] = usePersisted<boolean>('listsmith.strict', false);
+  const [onlyArtists, setOnlyArtists] = usePersisted<string[]>('listsmith.onlyArtists', []);
+  const [artistPick, setArtistPick] = useState(false);
+  const [artistFind, setArtistFind] = useState('');
   const [showSeeds, setShowSeeds] = useState(false);
   const [showAlbum, setShowAlbum] = useState(false);
   const [leaveOut, setLeaveOut] = useState<{ name: string; ids: Set<string> } | null>(null); // an album's songs, kept out of the playlist
@@ -115,12 +123,13 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   const [recentSugs, setRecentSugs] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const previewRef = useRef<HTMLElement>(null);
-  const [skipLive, setSkipLive] = useState(true);
-  const [skipRemix, setSkipRemix] = useState(true);
-  const [holiday, setHoliday] = useState<HolidayMode>('skip');
-  const [allowExplicit, setAllowExplicit] = useState(true);
-  const [years, setYears] = useState<[number, number] | null>(null); // null = any year
-  const [wantAlbum, setWantAlbum] = useState(false);
+  const [skipLive, setSkipLive] = usePersisted<boolean>(b('skipLive'), true);
+  const [fullLength, setFullLength] = usePersisted<boolean>(b('fullLength'), true);
+  const [skipRemix, setSkipRemix] = usePersisted<boolean>(b('skipRemix'), true);
+  const [holiday, setHoliday] = usePersisted<HolidayMode>(b('holiday'), 'skip');
+  const [allowExplicit, setAllowExplicit] = usePersisted<boolean>(b('allowExplicit'), true);
+  const [years, setYears] = usePersisted<[number, number] | null>(b('years'), null); // null = any year
+  const [wantAlbum, setWantAlbum] = usePersisted<boolean>(b('wantAlbum'), false);
   const [albumPicks, setAlbumPicks] = usePersisted<AlbumPick[] | null>(last('albums'), null);
   const [list, setList] = usePersisted<Scored[]>(last('list'), []);
   const [name, setName] = usePersisted<string>(last('name'), '');
@@ -210,12 +219,14 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   };
 
   const settings: Settings = {
-    source, range, crates: activeSel, offSubs: [...offSubs], subMode, skipLive, skipRemix, holiday, allowExplicit, vibe,
+    source, range, crates: activeSel, offSubs: [...offSubs], subMode, skipLive, skipRemix, fullLength, holiday, allowExplicit, vibe,
     length: byTime ? minutes : length, byTime, perArtist: perArtistOn ? perArtist : 999, spacing, hits, flowOn, flow, years: yearFilter, languages,
+    strict, minScore, artists: onlyArtists.filter((id) => artistById.has(id)),
   };
   const candidates = useMemo(() => gatherCandidates(sourceTracks, lib.features, artistById, settings, blocked),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lib.features, sourceTracks, artistById, subMode, holiday, allowExplicit, activeSel.join('|'), offSubs, vibe, blocked, languages.join(','), skipLive, skipRemix, yearFilter?.join('-')]);
+    [lib.features, sourceTracks, artistById, subMode, holiday, allowExplicit, activeSel.join('|'), offSubs, vibe, blocked, languages.join(','), skipLive, skipRemix, fullLength, yearFilter?.join('-'), onlyArtists.join(','), strict]);
+  const minEff = minOf(settings);
   const described = describeVibe(vibe);
 
   async function saveVibe() {
@@ -281,17 +292,17 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       setPool(await loadPool('topArtists', range, setPoolMsg, true)); setPoolMsg('');
     } catch (e: any) { setPoolMsg(`Import stopped: ${e.message}`); }
   }
-  const matching = candidates.filter((c) => c.score >= MIN_SCORE).length;
+  const matching = candidates.filter((c) => c.score >= minEff).length;
   // Advanced settings that still apply while they're hidden in Simple mode.
   const hiddenInEffect = [
     offSubs.size > 0 && `${offSubs.size} sub-crate${offSubs.size === 1 ? '' : 's'} off`,
-    !skipLive && 'live versions', !skipRemix && 'remixes', !allowExplicit && 'no explicit songs',
+    !skipLive && 'live versions', !skipRemix && 'remixes', !fullLength && 'short songs', !allowExplicit && 'no explicit songs',
     holiday !== 'skip' && (holiday === 'only' ? 'only holiday songs' : 'holiday songs'),
     yearFilter && `${yearFilter[0]}–${yearFilter[1]}`, perArtistOn && `max ${perArtist} per artist`,
     spacing !== 1 && `spacing ${spacing}`, hits !== 0 && (hits < 0 ? 'deep cuts' : 'favorites'), flowOn && 'flow ordering', wantAlbum && 'closest album',
   ].filter(Boolean) as string[];
   function resetAdvanced() {
-    setOffSubs(new Set()); setSkipLive(true); setSkipRemix(true); setAllowExplicit(true); setHoliday('skip'); setYears(null);
+    setOffSubs(new Set()); setSkipLive(true); setSkipRemix(true); setFullLength(true); setAllowExplicit(true); setHoliday('skip'); setYears(null);
     setPerArtistOn(false); setSpacing(1); setHits(0); setFlowOn(false); setWantAlbum(false); setAlbumPicks(null);
   }
   // A friend's shared vibe: their sliders, plus the genres you also have and their length and filters.
@@ -336,7 +347,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   async function generate() {
     setSaved(null); setMsg(''); setBusy(true);
     try {
-      const cands = await withHits(leaveOut && vibe.name.startsWith('Like ') ? candidates.filter((c) => !leaveOut.ids.has(c.track.id)) : candidates, hits, setMsg);
+      const cands = await withHits(leaveOut && vibe.name.startsWith('Like ') ? candidates.filter((c) => !leaveOut.ids.has(c.track.id)) : candidates, hits, setMsg, minEff);
       const byId = new Map(cands.map((c) => [c.track.id, c]));
       // Pinned songs stay even if they don't match the sliders.
       const pins = pinned.flatMap((id): Scored[] => {
@@ -385,7 +396,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
 
   function swap(i: number) {
     const used = new Set(list.map((s) => s.track.id));
-    const next = candidates.filter((c) => !used.has(c.track.id) && c.score >= MIN_SCORE - 0.1).sort((a, b) => b.score - a.score)[Math.floor(Math.random() * 3)];
+    const next = candidates.filter((c) => !used.has(c.track.id) && c.score >= minOf(settings) - 0.1).sort((a, b) => b.score - a.score)[Math.floor(Math.random() * 3)];
     if (!next) { toast('No more matching songs to swap in.'); return; }
     const prev = list;
     setList(list.map((s, j) => (j === i ? next : s)));
@@ -523,7 +534,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       <section className="card stack">
         <h2><button className="stephead" aria-expanded={open1} onClick={() => setOpen1(!open1)}>
           <span className="step">{stepLabel(style, 1)}</span><span className="steptitle">Pick songs from</span>
-          {!open1 && <span className="stepsum small muted">{`${SOURCE_LABELS[source]} · ${activeSel.length ? activeSel.join(', ') : 'All crates'} · ${matching} match`}</span>}<span className="chev" aria-hidden="true">{open1 ? '▾' : '▸'}</span></button></h2>
+          {!open1 && <span className="stepsum small muted">{`${SOURCE_LABELS[source]} · ${settings.artists?.length ? `${settings.artists.length} artist${settings.artists.length === 1 ? '' : 's'}` : activeSel.length ? activeSel.join(', ') : 'All crates'} · ${matching} match`}</span>}<span className="chev" aria-hidden="true">{open1 ? '▾' : '▸'}</span></button></h2>
         {open1 && <>
         <div className="chips">
           {(Object.keys(SOURCE_LABELS) as Source[]).map((src) => (
@@ -554,6 +565,39 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
               onClick={() => setSelCrates(selCrates.includes(c) ? selCrates.filter((x) => x !== c) : [...selCrates, c])}>{c} <span className="count">{countOf(c)}</span></button>
           ))}
         </div>}
+        {lib.artists.length > 0 && (() => {
+          const picked = (settings.artists ?? []).map((id) => artistById.get(id)!);
+          const toggle = (id: string) => setOnlyArtists(onlyArtists.includes(id) ? onlyArtists.filter((x) => x !== id) : [...onlyArtists, id]);
+          const q = artistFind.trim().toLowerCase();
+          const shown = [...lib.artists].sort((a, b) => a.name.localeCompare(b.name)).filter((a) => !q || a.name.toLowerCase().includes(q));
+          return (
+            <div className="stack tight">
+              <div className="chips">
+                <span className="small muted">Artists:</span>
+                {picked.length === 0 && <span className="chip on">All</span>}
+                {picked.map((a) => (
+                  <span key={a.id} className="chip saved on"><span className="bare small">{a.name}</span>
+                    <button className="bare x" aria-label={`Remove ${a.name}`} onClick={() => toggle(a.id)}>×</button></span>
+                ))}
+                <button className="chip ghostchip" aria-expanded={artistPick} onClick={() => setArtistPick(!artistPick)}>{artistPick ? 'Done' : picked.length ? 'Edit…' : 'Only certain artists…'}</button>
+                {picked.length > 0 && <button className="chip ghostchip" onClick={() => setOnlyArtists([])}>All artists</button>}
+              </div>
+              {picked.length > 0 && <p className="tiny muted">Crates are ignored while artists are picked.</p>}
+              {artistPick && (
+                <div className="stack tight artistpick">
+                  <input id="artist-find" placeholder="Find an artist" value={artistFind} onChange={(e) => setArtistFind(e.target.value)} />
+                  <div className="chips artistlist">
+                    {shown.map((a) => {
+                      const on = onlyArtists.includes(a.id);
+                      return <button key={a.id} className={on ? 'chip on' : 'chip'} aria-pressed={on} onClick={() => toggle(a.id)}>{on ? '✓ ' : ''}{a.name}</button>;
+                    })}
+                    {shown.length === 0 && <span className="small muted">No match.</span>}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {advanced && (activeSel.length ? activeSel : crates).filter((c) => subsOf(c).some((sc) => sc !== 'Other')).map((c) => (
           <div key={c} className="subrow">
             <span className="small muted">{c}:</span>
@@ -579,6 +623,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
         {advanced && <div className="row small wrap">
           <label><input type="checkbox" id="skip-live" checked={skipLive} onChange={(e) => setSkipLive(e.target.checked)} /> Skip live versions</label>
           <label><input type="checkbox" id="skip-remix" checked={skipRemix} onChange={(e) => setSkipRemix(e.target.checked)} /> Skip remixes</label>
+          <label><input type="checkbox" id="full-length" checked={fullLength} onChange={(e) => setFullLength(e.target.checked)} /> Full Length</label>
           <label><input type="checkbox" id="allow-explicit" checked={allowExplicit} onChange={(e) => setAllowExplicit(e.target.checked)} /> Explicit songs</label>
           <label>Holiday songs{' '}
             <select id="holiday" value={holiday} onChange={(e) => setHoliday(e.target.value as HolidayMode)}>
@@ -685,6 +730,13 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
           {perArtistOn
             ? <input type="number" id="per-artist" min={1} max={20} value={perArtist} onChange={(e) => setPerArtist(+e.target.value)} style={{ width: '4rem' }} aria-label="Max songs per artist" />
             : <span className="muted">No limit</span>}</>}
+        </div>
+        <div className="knobs">
+          <label><input type="checkbox" id="strict" checked={strict} onChange={(e) => setStrict(e.target.checked)} /> Strict</label>
+          {strict && <label className="knob small">
+            <input type="range" id="min-score" aria-label="How strict" min={STRICT_MIN} max={STRICT_MAX} step={0.05} value={minEff} onChange={(e) => setMinScore(Math.round(+e.target.value * 100) / 100)} />
+            <span className="row muted tiny"><span className="grow">Loose</span><span>Strict</span></span>
+          </label>}
         </div>
         {advanced && <><div className="knobs">
           <label className="knob small">

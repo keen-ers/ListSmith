@@ -5,7 +5,7 @@ import { isHoliday, type HolidayMode } from './filters';
 import { hitScores } from './hits';
 import { loadPool, type PoolRange, type Source } from './listening';
 import { replacePlaylistItems } from './spotify';
-import { buildPlaylist, scoreTrack, type Flow, type Scored, type Vibe } from './vibes';
+import { buildPlaylist, inRanges, scoreTrack, type Flow, type Scored, type Vibe } from './vibes';
 import { EMPTY, isBlocked, loadBlocked, type Blocked } from './blocks';
 import { fitsLanguages, getLanguages } from './language';
 
@@ -18,9 +18,16 @@ export type Settings = {
   flowOn: boolean; flow: Flow;
   languages?: string[]; // only songs in these languages (unknown language is kept); empty or missing = any
   years?: [number, number] | null; // release years to keep, both ends included; null = any
+  fullLength?: boolean; // leave out songs under a minute; missing = on
+  strict?: boolean; // every song must be inside every checked range
+  minScore?: number; // with strict: how closely a song must match (0.5 loose … 0.7 strict); without strict MIN_SCORE is used
+  artists?: string[]; // only these artists (Spotify ids); empty or missing = any. Overrides the crate filter.
 };
 
 export const MIN_SCORE = 0.6;
+export const STRICT_MIN = 0.5, STRICT_MAX = 0.7;
+export const minOf = (s: Pick<Settings, 'minScore' | 'strict'>) =>
+  s.strict ? Math.min(STRICT_MAX, Math.max(STRICT_MIN, s.minScore ?? MIN_SCORE)) : MIN_SCORE;
 
 export const crateOfTrack = (t: Track, artists: Map<string, Artist>) => { const a = artists.get(t.artistId); return a ? a.crate || 'No crate' : 'Not in library'; };
 export const subsOfTrack = (t: Track, artists: Map<string, Artist>) => { const s = subcratesOf(artists.get(t.artistId)); return s.length ? s : ['Other']; };
@@ -31,8 +38,10 @@ export function gatherCandidates(tracks: Track[], features: Map<string, Features
   const sel = s.crates.filter((c) => present.has(c));
   const shown = sel.length ? new Set(sel) : present;
   const off = new Set(s.offSubs);
+  const only = s.artists?.length ? new Set(s.artists) : null;
   return tracks
     .filter((t) => {
+      if (only) return only.has(t.artistId); // picked artists replace the crate filters
       const c = crateOfTrack(t, artists);
       if (!shown.has(c)) return false;
       const subs = subsOfTrack(t, artists);
@@ -42,10 +51,11 @@ export function gatherCandidates(tracks: Track[], features: Map<string, Features
     .filter((t) => !isBlocked(t, blocked)) // never-play lists
     .filter((t) => !s.languages?.length || fitsLanguages(t, artists.get(t.artistId), s.languages))
     .filter((t) => !(s.skipLive && t.flags.live) && !(s.skipRemix && t.flags.remix))
+    .filter((t) => s.fullLength === false || !(t.durationMs > 0 && t.durationMs < 60_000))
     .filter((t) => s.holiday === 'include' || (s.holiday === 'only') === isHoliday(t))
     .filter((t) => s.allowExplicit || !t.explicit)
     .filter((t) => !s.years || (t.releaseYear >= s.years[0] && t.releaseYear <= s.years[1]))
-    .flatMap((t) => { const f = features.get(t.id); return f ? [{ track: t, f, score: scoreTrack(f, s.vibe) }] : []; });
+    .flatMap((t) => { const f = features.get(t.id); return f && (!s.strict || inRanges(f, s.vibe)) ? [{ track: t, f, score: scoreTrack(f, s.vibe) }] : []; });
 }
 
 export type AlbumPick = { album: Album; artistName: string; total: number; fit: number; match: number };
@@ -62,7 +72,7 @@ export async function closestAlbums(s: Settings, n = 3, onlyArtists?: Set<string
   ]);
   const artistById = new Map(withVisibleSubs(artists).map((a) => [a.id, a]));
   const albumById = new Map(albums.map((a) => [a.id, a]));
-  const crates = new Set(s.crates); // checked here too, so a crate with no albums can't fall back to every crate
+  const crates = new Set(s.artists?.length ? [] : s.crates); // checked here too, so a crate with no albums can't fall back to every crate
   // Only albums by artists in the "Pick songs from" source (for example your top artists), when one is set.
   const onAlbums = tracks.filter((t) => { const al = albumById.get(t.albumId); return al && (!onlyArtists || onlyArtists.has(al.artistId)) && (!crates.size || crates.has(crateOfTrack(t, artistById))); });
   // Audio data is stored once per song; copies on other releases borrow it from the kept copy.
@@ -82,7 +92,7 @@ export async function closestAlbums(s: Settings, n = 3, onlyArtists?: Set<string
     const total = totals.get(id) ?? list.length;
     if (list.length < 4 || list.length < total * 0.6) continue; // too few songs to judge, or the filters cut most of it
     const mean = list.reduce((a, c) => a + c.score, 0) / list.length;
-    const fit = list.filter((c) => c.score >= MIN_SCORE).length;
+    const fit = list.filter((c) => c.score >= minOf(s)).length;
     if (fit < Math.max(3, list.length / 2)) continue; // most of the album has to fit, or it isn't a match
     const album = albumById.get(id)!;
     picks.push({ album, artistName: artistById.get(album.artistId)?.name ?? list[0].track.artistNames, total, fit, match: Math.max(0, Math.min(1, 0.6 * mean + 0.4 * (fit / list.length))) });
@@ -93,16 +103,16 @@ export async function closestAlbums(s: Settings, n = 3, onlyArtists?: Set<string
 }
 
 /** Adds the hit score to candidates that match the vibe (only needed when the slider is off center). */
-export async function withHits(cands: Scored[], hits: number, onProgress?: (m: string) => void): Promise<Scored[]> {
+export async function withHits(cands: Scored[], hits: number, onProgress?: (m: string) => void, minScore = MIN_SCORE): Promise<Scored[]> {
   if (!hits) return cands;
-  const good = cands.filter((c) => c.score >= MIN_SCORE);
+  const good = cands.filter((c) => c.score >= minScore);
   const h = await hitScores(good.map((c) => c.track), onProgress);
   return cands.map((c) => ({ ...c, hit: h.get(c.track.id) ?? 0 }));
 }
 
 export function build(cands: Scored[], s: Settings, extra: { pinned?: Scored[]; avoid?: Set<string> } = {}) {
   return buildPlaylist(cands, {
-    length: s.length, byTime: s.byTime, perArtist: s.perArtist, spacing: s.spacing, minScore: MIN_SCORE,
+    length: s.length, byTime: s.byTime, perArtist: s.perArtist, spacing: s.spacing, minScore: minOf(s),
     hits: s.hits, flow: s.flowOn ? s.flow : null, ...extra,
   });
 }
@@ -128,7 +138,7 @@ export async function refreshPlaylist(p: SavedPlaylist, onProgress: (m: string) 
 
   const blocked = await loadBlocked();
   let cands = gatherCandidates(tracks, features, artistById, s, blocked);
-  cands = await withHits(cands, s.hits, onProgress);
+  cands = await withHits(cands, s.hits, onProgress, minOf(s));
   const byId = new Map(cands.map((c) => [c.track.id, c]));
   const pinned = pinnedIds.filter((id) => !blocked.songs.has(id)).flatMap((id) => {
     if (byId.has(id)) return [byId.get(id)!];
