@@ -12,9 +12,9 @@ Free to use. Not affiliated with Spotify or Google.
 
 ## Getting started
 
-You need a Spotify Premium account and a Google account. Playing songs inside ListSmith needs Spotify Premium.
+You need a Spotify Premium account and a Google account.
 
-1. Open https://listsmith.pages.dev and tap **Sign in with Google**. You can skip this, but then your library stays on that one device.
+1. Open https://listsmith.pages.dev and tap **Sign in with Google**. You can skip this, but then your library will only stay on that one device.
 2. Tap **Set up my own Spotify app**. The app walks you through it, and it takes about 5 minutes:
    1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and tap **Create app**.
    2. Add the redirect address the setup screen shows you.
@@ -31,14 +31,14 @@ You need a Spotify Premium account and a Google account. Playing songs inside Li
 
 **Discover:** the Library suggests similar artists you haven't added yet, with a sample and one-tap import.
 
-**Optional AI:** in **Settings → Cloudflare AI**, connect your own free Cloudflare account to let AI read what you type and recognize what's in photos. It runs on your account's free allowance (10,000 Neurons a day). Word matching works without it.
+**Optional AI:** in **Settings → Cloudflare AI**, connect your own free Cloudflare account to let AI read what you type and recognize what's in photos. It runs on your account's free allowance (10,000 Neurons a day). This enables a couple of cool AI features, such as making a vibe from a photo and natural language. To enable this, follow the instructions in Settings.
 
 **On your phone:** add the site to your home screen.
 
 - **iPhone:** in Safari, tap Share → **Add to Home Screen**, then sign in again from the icon.
 - **Android:** in Chrome, tap ⋮ → **Install app**.
 
-Phone browsers can't play Spotify inside the page, so ListSmith plays through the Spotify app. Open Spotify once so it shows up as a device.
+Phone browsers can't play Spotify inside the page, so ListSmith plays through the Spotify app. To connect Spotify to ListSmith on a mobile device, first open Spotify, start playing a song, then open ListSmith, and it will automatically connect.
 
 **Deleting your data:** go to **Settings → Delete my data**. This removes your data from the device and from your Google Drive.
 
@@ -64,7 +64,7 @@ Do this only if you want to change the code or host ListSmith yourself.
    ```
 5. Open http://127.0.0.1:5173. Use `127.0.0.1`, not `localhost`, because Spotify rejects `localhost`.
 
-**Optional, for better genres:** register an app at https://www.discogs.com/settings/developers. Then put its key and secret in `.env.local` as `VITE_DISCOGS_KEY` and `VITE_DISCOGS_SECRET`. These two values end up inside the built site, where anyone can read them, so use an app made only for ListSmith. Without Discogs, genres come from Spotify, Wikidata and MusicBrainz.
+**Optional, for better genres:** register an app at https://www.discogs.com/settings/developers. Then put its key and secret in `.env.local` as `VITE_DISCOGS_KEY` and `VITE_DISCOGS_SECRET`. These two values end up inside the built site, where anyone can read them, so use an app made only for ListSmith. Without Discogs, genres come from Spotify, Wikidata and MusicBrainz (which are worse).
 
 ### Put it online with Google Drive sync (free)
 
