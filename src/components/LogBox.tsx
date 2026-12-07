@@ -4,7 +4,7 @@ const COUNT = /(\d+)\s+of\s+(\d+)/;
 const ACTIVE = /…|^(Analyzing|Importing|Genres|Checking|Adding|Looking|Gathering|Loading|Saving|Refreshing|Packing|Uploading)/;
 
 export function Spinner({ label }: { label?: string }) {
-  return <span className="spin" role="status" aria-label={label ?? 'Loading'} />;
+  return <span className="spin vinyl-spin" role="status" aria-label={label ?? 'Loading'} />; // a tiny spinning record
 }
 
 export default function LogBox({ text, busy, className = '' }: { text: string; busy?: boolean; className?: string }) {

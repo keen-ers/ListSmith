@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Vinyl } from './Retro';
 import {
   BROWSER, browserPlaybackSupported, getDevice, listDevices, next, onDevice, onError, onState, pollRemote, previous, seek, setDevice, setVolume, togglePlay,
   type Device, type NowPlaying,
@@ -40,7 +41,7 @@ export default function PlayerBar() {
   return (
     <div className="playerbar">
       <div className="pb-track minw0">
-        {state?.imageUrl && <img src={state.imageUrl} alt="" className="thumb" />}
+        <Vinyl art={state?.imageUrl} spinning={state?.paused === false} size={44} />
         <div className="minw0">
           <div className="pb-name">{state?.name ?? 'Nothing playing'}</div>
           <div className="muted small pb-artist">{err ? <span className="pb-err">{err}</span> : state?.artists ?? 'Press Play on a generated list'}</div>

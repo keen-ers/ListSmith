@@ -1,4 +1,17 @@
+# Installed packages and build output
 node_modules
 dist
+*.tsbuildinfo
+
+# Your keys. Never commit these.
 .env.local
+.env.*.local
+
+# Cloudflare's local cache
 .wrangler
+
+# Temporary and system files
+*.tgz
+*.log
+.DS_Store
+Thumbs.db

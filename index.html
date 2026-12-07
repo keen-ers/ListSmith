@@ -17,7 +17,9 @@
       try { var t = JSON.parse(localStorage.getItem('listsmith.theme') || '{}');
         if (t.mode === 'light' || t.mode === 'dark') document.documentElement.dataset.theme = t.mode;
         document.documentElement.dataset.accent = t.accent || 'auto';
-        document.documentElement.dataset.style = ({ classic: 1, studio: 1, liner: 1, desk: 1 })[t.style] ? t.style : 'studio'; } catch (e) {}
+        var layout = ({ classic: 'classic', studio: 'studio', liner: 'liner', desk: 'desk', retro: 'desk', cafe: 'liner' })[t.style];
+        document.documentElement.dataset.style = layout || 'studio';
+        document.documentElement.dataset.skin = layout ? t.style : 'studio'; } catch (e) {}
     </script>
   </head>
   <body>

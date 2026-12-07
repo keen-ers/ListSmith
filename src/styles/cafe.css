@@ -1,0 +1,58 @@
+/* ===== Coffee Shop: built on the Liner Notes layout. Kraft paper and menu cards by day, a chalkboard at night. ===== */
+:root[data-style][data-skin=cafe] {
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --bg: #e9dcc4; --card: #fbf6ec; --raise: #f1e6d2; --fg: #2b1d14; --muted: #75604c; --line: #d9c7a8; --ink: #2b1d14; --radius: 14px;
+  --speck: rgba(110, 75, 40, .07);
+}
+:root[data-style][data-skin=cafe][data-accent=auto] { --a-l: #8a5a3b; --a-d: #e3a96c; --s-l: #f1e1cf; --s-d: #3a2a1d; }
+:root[data-style][data-skin=cafe][data-theme=dark] {
+  --bg: #1e2422; --card: #252c29; --raise: #2e3632; --fg: #f1ece2; --muted: #aab3ad; --line: #3d4742; --ink: #f1ece2; --accent-fg: #1e2422; --speck: rgba(255, 255, 255, .035);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style][data-skin=cafe]:not([data-theme=light]) {
+    --bg: #1e2422; --card: #252c29; --raise: #2e3632; --fg: #f1ece2; --muted: #aab3ad; --line: #3d4742; --ink: #f1ece2; --accent-fg: #1e2422; --speck: rgba(255, 255, 255, .035);
+  }
+}
+/* Kraft paper flecks (chalk dust at night) */
+[data-style][data-skin=cafe] body { background: radial-gradient(var(--speck) 1px, transparent 1.6px) 0 0 / 7px 7px, radial-gradient(var(--speck) 1px, transparent 1.6px) 3px 4px / 11px 11px, var(--bg); }
+
+/* Header: a hand-lettered sign */
+[data-style][data-skin=cafe] .topbar { border-bottom: 2px dashed var(--accent); }
+[data-style][data-skin=cafe] .logo { font-style: italic; font-weight: 700; }
+[data-style][data-skin=cafe] .logo::before { content: '☕'; font-style: normal; margin-right: .35rem; font-size: .9em; }
+[data-style][data-skin=cafe] .logo .dot { display: none; }
+[data-style][data-skin=cafe] h1, [data-style][data-skin=cafe] h2 { font-style: italic; }
+[data-style][data-skin=cafe] .tab.active { box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* Sections are menu cards */
+[data-style][data-skin=cafe] .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.2rem;
+  box-shadow: 0 1px 0 rgba(60,40,20,.06), 0 12px 26px -18px rgba(60,40,20,.45); }
+[data-style][data-skin=cafe] h2 .step { color: var(--accent); }
+[data-style][data-skin=cafe] .subhead { font-family: var(--font-display); font-style: italic; text-transform: none; letter-spacing: 0; font-size: .9rem; color: var(--accent); }
+
+/* Pills like menu tags, buttons like an espresso-brown stamp */
+[data-style][data-skin=cafe] .chip { border-radius: 999px; border: 1px solid var(--line); background: var(--raise); }
+[data-style][data-skin=cafe] .chip.on, [data-style][data-skin=cafe] .chip.saved.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+[data-style][data-skin=cafe] button.primary { border-radius: 999px; background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+[data-style][data-skin=cafe] .genbar button { font-family: var(--font-display); font-style: italic; font-size: 1.1rem; }
+[data-style][data-skin=cafe] .genbar button::before { content: '☕ '; font-style: normal; }
+[data-style][data-skin=cafe] .seg { border-radius: 999px; overflow: hidden; }
+[data-style][data-skin=cafe] .describe { background: var(--raise); border-radius: 12px; padding: .7rem .9rem; }
+
+/* Slider dots become coffee beans */
+[data-style][data-skin=cafe] .dotrow i { border-radius: 50% / 62%; transform: rotate(-28deg); background: var(--raise); border: 1px solid var(--line);
+  background-image: linear-gradient(90deg, transparent 46%, rgba(0,0,0,.18) 48% 52%, transparent 54%); }
+[data-style][data-skin=cafe] .dotrow i.on { background-color: var(--accent); border-color: var(--accent); }
+
+/* A coffee ring on the preview, like a menu someone set their cup on */
+[data-style][data-skin=cafe] .preview { position: relative; }
+[data-style][data-skin=cafe] .preview::after { content: ''; position: absolute; top: -22px; right: -14px; width: 118px; height: 118px; border-radius: 50%; pointer-events: none;
+  border: 6px solid color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 10%, transparent), 3px 2px 0 1px color-mix(in srgb, var(--accent) 7%, transparent); }
+
+/* Track list like a menu: dotted leaders between rows */
+[data-style][data-skin=cafe] .tracks li { border-bottom: 1px dotted var(--line); }
+[data-style][data-skin=cafe] .tracks li.playing { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 8px; }
+
+/* Player bar is the counter */
+[data-style][data-skin=cafe] .playerbar { background: var(--card); border-top: 2px dashed var(--accent); }
+[data-style][data-skin=cafe] .toast { border-radius: 999px; }

@@ -1,0 +1,77 @@
+/* ===== Retro: built on the Mixing Desk layout. 70s hi-fi: walnut panels, sunset stripes, chrome keys, amber glow. ===== */
+:root[data-style][data-skin=retro] {
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --bg: #f3e6cc; --card: #fbf3e2; --raise: #ecdcbc; --fg: #3a2314; --muted: #7a5a40; --line: #d9c09a; --strip: #f0e2c6;
+  --lcd: #2a1a0e; --led: #ffb347; --led-fg: #2a1a0e; --radius: 14px;
+  --wood: repeating-linear-gradient(92deg, #6b3f22 0 3px, #74462a 3px 8px, #5f371d 8px 10px, #7a4a2c 10px 15px);
+  --stripes: linear-gradient(#e9a23b 0 33.3%, #d9661f 33.3% 66.6%, #8c3b1a 66.6%);
+}
+:root[data-style][data-skin=retro][data-accent=auto] { --a-l: #c8561a; --a-d: #ff9a3c; --s-l: #f7dcc2; --s-d: #4a2a14; }
+:root[data-style][data-skin=retro][data-theme=dark] {
+  --bg: #1f150e; --card: #2b1d13; --raise: #3a2819; --fg: #f6e6c8; --muted: #c4a57f; --line: #4a3322; --strip: #251910; --lcd: #120b06; --accent-fg: #1f150e;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-style][data-skin=retro]:not([data-theme=light]) {
+    --bg: #1f150e; --card: #2b1d13; --raise: #3a2819; --fg: #f6e6c8; --muted: #c4a57f; --line: #4a3322; --strip: #251910; --lcd: #120b06; --accent-fg: #1f150e;
+  }
+}
+[data-style][data-skin=retro] body { background: var(--bg); }
+
+/* Walnut header with a sunset stripe underneath */
+[data-style][data-skin=retro] .topbar { position: relative; background: var(--wood); border: 0; border-radius: 14px; color: #f6e6c8; margin-bottom: 1.6rem;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), inset 0 -2px 0 rgba(0,0,0,.25), 0 3px 8px rgba(60,30,10,.25); }
+[data-style][data-skin=retro] .topbar::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -13px; height: 9px; border-radius: 0 0 6px 6px; background: var(--stripes); }
+[data-style][data-skin=retro] .logo { font-family: var(--font-display); font-style: italic; font-weight: 900; font-size: 1.35rem; letter-spacing: 0; text-transform: none;
+  color: #fbe3b4; text-shadow: 2px 2px 0 #c8561a; border-right-color: rgba(255,255,255,.15); }
+
+/* Chrome piano-key buttons, like a tape deck */
+[data-style][data-skin=retro] .tab { background: linear-gradient(#fbfaf6, #cfc8b9); color: #3a2314; border: 1px solid #8f8778; border-bottom-width: 4px; border-radius: 6px;
+  box-shadow: inset 0 1px 0 #fff; transition: transform .08s, border-bottom-width .08s; }
+[data-style][data-skin=retro] .tab.active { background: linear-gradient(#ffb066, #d9661f); color: #2a1206; border-color: #8c3b1a; border-bottom-width: 1px; transform: translateY(3px); }
+[data-style][data-skin=retro] .syncbadge { background: rgba(0,0,0,.3); color: #ffcf8a; }
+[data-style][data-skin=retro] .userchip { color: #f6e6c8; }
+
+/* Cream panels with rounded corners and a brown pinstripe */
+[data-style][data-skin=retro] .card { background: var(--card); border: 2px solid var(--line); border-radius: 16px; box-shadow: inset 0 0 0 4px var(--card), inset 0 0 0 5px var(--line); padding: 1rem 1.05rem; }
+[data-style][data-skin=retro] h2 { font-family: var(--font-display); font-style: italic; font-weight: 800; letter-spacing: 0; text-transform: none; font-size: 1.2rem; color: var(--fg); }
+[data-style][data-skin=retro] h2 .step { background: var(--stripes); color: #fff8ea; font-family: var(--font-mono); font-style: normal; border-radius: 999px; padding: .1rem .55rem; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
+[data-style][data-skin=retro] .subhead { font-family: var(--font-display); font-style: italic; text-transform: none; letter-spacing: 0; font-size: .85rem; color: var(--accent); }
+
+/* Pills and buttons */
+[data-style][data-skin=retro] .chip { border-radius: 999px; border: 1.5px solid var(--line); background: var(--raise); }
+[data-style][data-skin=retro] .chip.on, [data-style][data-skin=retro] .chip.saved.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+[data-style][data-skin=retro] button.primary { font-family: var(--font-display); font-style: italic; font-weight: 800; letter-spacing: .02em; text-transform: none; border-radius: 12px;
+  background: linear-gradient(#ffa452, var(--accent)); color: #2a1206; border: 1px solid #8c3b1a; box-shadow: 0 4px 0 #8c3b1a, inset 0 1px 0 rgba(255,255,255,.4); }
+[data-style][data-skin=retro] button.primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #8c3b1a; }
+/* Generate is the big Record key */
+[data-style][data-skin=retro] .genbar button::before { content: '● REC  '; color: #c0170f; font-family: var(--font-mono); font-style: normal; font-size: .85em; text-shadow: 0 0 6px rgba(255,40,20,.5); }
+[data-style][data-skin=retro] .seg button.on { background: var(--accent); color: var(--accent-fg); }
+
+/* Amber glow on every readout */
+[data-style][data-skin=retro] .emptyprev, [data-style][data-skin=retro] .describe, [data-style][data-skin=retro] .log,
+[data-style][data-skin=retro] .pb-track > .minw0, [data-style][data-skin=retro] .promptrow { background: var(--lcd); color: var(--led); text-shadow: 0 0 6px rgba(255,170,60,.45); border-radius: 10px; }
+[data-style][data-skin=retro] .promptrow input#vibe-text { color: var(--led); }
+[data-style][data-skin=retro] .emptyprev .cassette .tape-text { text-shadow: none; }
+
+/* Faders get chrome caps */
+[data-style][data-skin=retro] .fader input::-webkit-slider-thumb { background: linear-gradient(#fff, #bdb6a6 45%, #8f8778 50%, #d7d1c4); border: 1px solid #6e6759; border-radius: 4px; }
+[data-style][data-skin=retro] .fader input::-moz-range-thumb { background: linear-gradient(#fff, #bdb6a6 45%, #8f8778 50%, #d7d1c4); border: 1px solid #6e6759; border-radius: 4px; }
+[data-style][data-skin=retro] .fader .fill, [data-style][data-skin=retro] .dual .fill { background: var(--stripes); }
+[data-style][data-skin=retro] .slider, [data-style][data-skin=retro] .presetcard { border-radius: 12px; }
+
+/* Preset cards look like cassette J-cards */
+[data-style][data-skin=retro] .presetcard { position: relative; overflow: hidden; padding-top: 1rem; }
+[data-style][data-skin=retro] .presetcard::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--stripes); }
+
+/* Track list rows like a tape's J-card track listing */
+[data-style][data-skin=retro] .tracks-head { background: var(--wood); color: #f6e6c8; border-radius: 8px; }
+[data-style][data-skin=retro] .tracks-desk li:nth-child(even) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+[data-style][data-skin=retro] .tracks-desk li.playing { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Library table and player in walnut */
+[data-style][data-skin=retro] table.list th { background: var(--wood); color: #f6e6c8; }
+[data-style][data-skin=retro] .playerbar { background: var(--wood); color: #f6e6c8; border-top: 0; box-shadow: 0 -9px 0 -3px transparent, 0 -3px 0 #d9661f, 0 -6px 0 #e9a23b; }
+[data-style][data-skin=retro] .playerbar .muted { color: #e9cf9f; }
+[data-style][data-skin=retro] .playerbar button.round { background: linear-gradient(#ffa452, var(--accent)); color: #2a1206; }
+[data-style][data-skin=retro] .playerbar select { background: #2a1a0e; color: var(--led); border-color: #5f371d; }
+[data-style][data-skin=retro] .toast { background: var(--lcd); color: var(--led); border-radius: 10px; }

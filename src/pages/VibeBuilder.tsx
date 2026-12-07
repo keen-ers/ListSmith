@@ -36,6 +36,7 @@ import { useStyle } from '../lib/theme';
 import { clearPendingShare, fromSettings, pendingShare, type SharedVibe } from '../lib/share';
 import { me } from '../lib/spotify';
 import { byRhythm, logVibeUse, RHYTHM_ON } from '../lib/rhythm';
+import { Cassette } from '../components/Retro';
 import { camelot, mmss, PreviewHead, RangeControl, stepLabel, VibePrompt } from '../components/Styled';
 // The vibe map only loads when you open it.
 const VibeMap = lazy(() => import('../components/VibeMap'));
@@ -90,6 +91,8 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   const [languages, setLanguages] = usePersisted<string[]>(KEYS.languages, []);
   const [open1, setOpen1] = usePersisted<boolean>('listsmith.open.step1', true);
   const [open2, setOpen2] = usePersisted<boolean>('listsmith.open.step2', true);
+  const [open3, setOpen3] = usePersisted<boolean>('listsmith.open.step3', true);
+  const [openFilters, setOpenFilters] = usePersisted<boolean>('listsmith.open.filters', false);
   const [withCover, setWithCover] = usePersisted<boolean>('listsmith.cover', true);
   const [preview, setPreview] = useState<{ id: string | null; state: string }>({ id: null, state: 'idle' });
   useEffect(() => onPreview((id, state) => { setPreview({ id, state }); if (state === 'error') toast('No preview found for that song.'); }), []);
@@ -301,6 +304,9 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
     yearFilter && `${yearFilter[0]}–${yearFilter[1]}`, perArtistOn && `max ${perArtist} per artist`,
     spacing !== 1 && `spacing ${spacing}`, hits !== 0 && (hits < 0 ? 'deep cuts' : 'favorites'), flowOn && 'flow ordering', wantAlbum && 'closest album',
   ].filter(Boolean) as string[];
+  const skipping = [skipLive && 'live', skipRemix && 'remixes', fullLength && 'short songs', !allowExplicit && 'explicit', holiday === 'skip' && 'holiday'].filter(Boolean);
+  const filterSummary = [skipping.length && `Skipping ${skipping.join(', ')}`, holiday === 'only' && 'Only holiday', yearFilter && `${yearFilter[0]}–${yearFilter[1]}`].filter(Boolean).join(' · ') || 'All songs';
+  const shapeSummary = [byTime ? `${minutes} min` : `${length} songs`, strict && 'strict', perArtistOn && `max ${perArtist} per artist`, flowOn && 'flow', wantAlbum && 'album'].filter(Boolean).join(' · ');
   function resetAdvanced() {
     setOffSubs(new Set()); setSkipLive(true); setSkipRemix(true); setFullLength(true); setAllowExplicit(true); setHoliday('skip'); setYears(null);
     setPerArtistOn(false); setSpacing(1); setHits(0); setFlowOn(false); setWantAlbum(false); setAlbumPicks(null);
@@ -620,7 +626,9 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
             </select>
           </label>
         )}
-        {advanced && <div className="row small wrap">
+        {advanced && <button className="subtoggle" aria-expanded={openFilters} onClick={() => setOpenFilters(!openFilters)}>
+          <span className="subhead">Song filters</span><span className="small muted grow">{filterSummary}</span><span className="chev" aria-hidden="true">{openFilters ? '▾' : '▸'}</span></button>}
+        {advanced && openFilters && <div className="row small wrap">
           <label><input type="checkbox" id="skip-live" checked={skipLive} onChange={(e) => setSkipLive(e.target.checked)} /> Skip live versions</label>
           <label><input type="checkbox" id="skip-remix" checked={skipRemix} onChange={(e) => setSkipRemix(e.target.checked)} /> Skip remixes</label>
           <label><input type="checkbox" id="full-length" checked={fullLength} onChange={(e) => setFullLength(e.target.checked)} /> Full Length</label>
@@ -631,7 +639,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
             </select>
           </label>
         </div>}
-        {advanced && yearBounds && yearBounds[0] < yearBounds[1] && (() => {
+        {advanced && openFilters && yearBounds && yearBounds[0] < yearBounds[1] && (() => {
           const [lo, hi] = yearBounds; const [a, b] = yr ?? yearBounds;
           return (
             <div className="slider years">
@@ -664,11 +672,13 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
             </span>
           ))}
           {advanced && <button className={vibe.name === 'Custom' ? 'chip on' : 'chip'} onClick={() => setVibe(customFrom(vibe))}>Custom</button>}
+        </div>
+        <div className="chips">
+          <span className="small muted">More ways:</span>
           <button className={showSeeds || vibe.name.startsWith('More like') ? 'chip on' : 'chip'} onClick={() => { setShowSeeds(!showSeeds); setShowAlbum(false); }}>From songs…</button>
           <button className={showAlbum || vibe.name.startsWith('Like ') ? 'chip on' : 'chip'} onClick={() => { setShowAlbum(!showAlbum); setShowSeeds(false); }}>From album…</button>
           <button className={showMap || vibe.name === 'From the map' ? 'chip on' : 'chip'} aria-expanded={showMap} onClick={() => { setShowMap(!showMap); setShowSeeds(false); setShowAlbum(false); }}>Vibe map…</button>
           <button className={showPhoto || vibe.name.startsWith('Photo: ') ? 'chip on' : 'chip'} aria-expanded={showPhoto} onClick={() => { setShowPhoto(!showPhoto); setShowSeeds(false); setShowAlbum(false); setShowMap(false); }}>From a photo…</button>
-          <button className={showShare ? 'chip on' : 'chip'} aria-expanded={showShare} onClick={() => setShowShare(!showShare)}>Share…</button>
         </div>
         {showShare && (
           <Suspense fallback={<LogBox text="Loading…" busy />}>
@@ -688,7 +698,8 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
           <div className="chips"><span className="chip saved"><span className="bare small">Leaving out songs from {leaveOut.name}</span>
             <button className="bare x" aria-label="Allow this album's songs" onClick={() => setLeaveOut(null)}>×</button></span></div>
         )}
-        <p className="describe"><span className="muted small">This vibe:</span> {described.sentence}</p>
+        <p className="describe"><span className="muted small">This vibe:</span> {described.sentence}{' '}
+          <button className="ghost small" aria-expanded={showShare} onClick={() => setShowShare(!showShare)}>Share…</button></p>
         {advanced && <div className="sliders">
           {(Object.keys(SCALE) as FeatureKey[]).map((k) => {
             const r = vibe.ranges[k]; const [lo, hi] = SCALE[k]; const step = k === 'tempo' ? 1 : 0.01;
@@ -717,7 +728,11 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       </section>
 
       <section className="card stack">
-        <h2><span className="step">{stepLabel(style, 3)}</span>Shape it</h2>
+        <h2><button className="stephead" aria-expanded={open3} onClick={() => setOpen3(!open3)}>
+          <span className="step">{stepLabel(style, 3)}</span><span className="steptitle">Shape it</span>
+          {!open3 && <span className="stepsum small muted">{shapeSummary}</span>}<span className="chev" aria-hidden="true">{open3 ? '▾' : '▸'}</span></button></h2>
+        {open3 && <>
+        <p className="subhead">Length</p>
         <div className="row small wrap">
           <span className="seg" role="group" aria-label="Length by">
             <button className={!byTime ? 'on' : ''} onClick={() => setByTime(false)}>Songs</button>
@@ -726,19 +741,25 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
           {byTime
             ? <label><input type="number" id="minutes" min={10} max={600} step={5} value={minutes} onChange={(e) => setMinutes(+e.target.value)} style={{ width: '5rem' }} /> minutes</label>
             : <label><input type="number" id="len" min={5} max={100} value={length} onChange={(e) => setLength(+e.target.value)} style={{ width: '4.5rem' }} /> songs</label>}
-          {advanced && <><label><input type="checkbox" id="per-artist-on" checked={perArtistOn} onChange={(e) => setPerArtistOn(e.target.checked)} /> Max per artist</label>
-          {perArtistOn
-            ? <input type="number" id="per-artist" min={1} max={20} value={perArtist} onChange={(e) => setPerArtist(+e.target.value)} style={{ width: '4rem' }} aria-label="Max songs per artist" />
-            : <span className="muted">No limit</span>}</>}
         </div>
-        <div className="knobs">
+        <p className="subhead">Match</p>
+        <div className="row small wrap">
           <label><input type="checkbox" id="strict" checked={strict} onChange={(e) => setStrict(e.target.checked)} /> Strict</label>
-          {strict && <label className="knob small">
+        </div>
+        {strict && <div className="knobs">
+          <label className="knob small">
             <input type="range" id="min-score" aria-label="How strict" min={STRICT_MIN} max={STRICT_MAX} step={0.05} value={minEff} onChange={(e) => setMinScore(Math.round(+e.target.value * 100) / 100)} />
             <span className="row muted tiny"><span className="grow">Loose</span><span>Strict</span></span>
-          </label>}
+          </label>
+        </div>}
+        {advanced && <><p className="subhead">Variety</p>
+        <div className="row small wrap">
+          <label><input type="checkbox" id="per-artist-on" checked={perArtistOn} onChange={(e) => setPerArtistOn(e.target.checked)} /> Max per artist</label>
+          {perArtistOn
+            ? <input type="number" id="per-artist" min={1} max={20} value={perArtist} onChange={(e) => setPerArtist(+e.target.value)} style={{ width: '4rem' }} aria-label="Max songs per artist" />
+            : <span className="muted">No limit</span>}
         </div>
-        {advanced && <><div className="knobs">
+        <div className="knobs">
           <label className="knob small">
             <span className="row"><span className="grow">Artist spacing</span><span className="muted num">{spacing === 0 ? 'Off' : `${spacing} song${spacing === 1 ? '' : 's'} apart`}</span></span>
             <input type="range" id="spacing" min={0} max={10} step={1} value={spacing} onChange={(e) => setSpacing(+e.target.value)} />
@@ -749,6 +770,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
             <span className="row muted tiny"><span className="grow">Songs you rarely play</span><span>Songs you play most</span></span>
           </label>
         </div>
+        <p className="subhead">Order and extras</p>
         <div className="row small wrap">
           <label><input type="checkbox" id="flow-on" checked={flowOn} onChange={(e) => setFlowOn(e.target.checked)} /> Flow ordering</label>
           {flowOn
@@ -761,6 +783,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
         {!advanced && hiddenInEffect.length > 0 && (
           <p className="small muted">Also using your advanced settings: {hiddenInEffect.join(', ')}. <button className="ghost small" onClick={resetAdvanced}>Reset them</button></p>
         )}
+        </>}
         {pinned.length > 0 && <p className="small">{pinned.length} pinned song{pinned.length === 1 ? '' : 's'} will stay in. <button className="ghost small" onClick={() => setPinned([])}>Unpin all</button></p>}
       </section>
       <div className="genbar">
@@ -796,6 +819,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
         ) : <p className="muted small">No album fits these settings.</p>)}
         {list.length === 0 ? (
           <div className="emptyprev">
+            <Cassette label={busy ? 'Recording…' : vibe.name || 'Blank tape'} rolling={busy} />
             <p><b>Your playlist shows up here.</b></p>
             <p className="muted small">Pick a vibe and press Generate.</p>
           </div>

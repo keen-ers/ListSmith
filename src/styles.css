@@ -460,3 +460,61 @@ button.tno:hover b, button.tno:focus-visible b { display: grid; place-items: cen
 
 /* "Only certain artists" picker */
 .artistpick .artistlist { max-height: 14rem; overflow-y: auto; padding: .1rem; }
+
+/* Labeled groups inside a step (Song filters, Length, Match, Variety…) */
+.subhead { margin: .4rem 0 -.2rem; font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.subtoggle { all: unset; display: flex; align-items: center; gap: .6rem; width: 100%; box-sizing: border-box; cursor: pointer; padding: .5rem 0 .1rem; border-top: 1px solid var(--line); }
+.subtoggle .subhead { margin: 0; white-space: nowrap; }
+.subtoggle .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.subtoggle .chev { color: var(--muted); font-size: .9rem; }
+.subtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+/* "#" group in the Library (artists whose names start with a number or symbol) */
+.artgrid .letterhead { grid-column: 1 / -1; list-style: none; font-weight: 700; font-size: 1.1rem; color: var(--muted); padding: .6rem 0 .1rem; border-bottom: 1px solid var(--line); }
+tr.letterrow th { text-align: left; font-weight: 700; color: var(--muted); padding-top: .9rem; }
+
+/* ---- Retro touches: vinyl, cassette, record sleeves (all styles) ---- */
+.vinyl { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 34%, rgba(255,255,255,.07) 35% 36%, transparent 37% 44%, rgba(255,255,255,.06) 45% 46%, transparent 47% 56%, rgba(255,255,255,.07) 57% 58%, transparent 59%),
+    conic-gradient(from 30deg, #111 0 20%, #2a2a2a 25%, #111 30% 70%, #2a2a2a 75%, #111 80%);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.06); }
+.vinyl-label { width: 40%; height: 40%; border-radius: 50%; background: var(--accent) center / cover; position: relative; }
+.vinyl-label::after { content: ''; position: absolute; inset: 42%; border-radius: 50%; background: #0b0b0b; }
+.vinyl.spinning { animation: spin 1.8s linear infinite; } /* 33⅓ rpm, give or take */
+.spin.vinyl-spin { border: 0; background: radial-gradient(circle, var(--accent) 0 22%, #111 23% 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); animation-duration: 1.2s; }
+.spin.vinyl-spin::after { content: ''; display: block; width: 30%; height: 4%; margin: 18% 0 0 35%; background: rgba(255,255,255,.35); border-radius: 2px; }
+
+.cassette { width: min(220px, 70%); height: auto; display: block; margin: 0 auto .8rem; }
+.cassette .tape-shell { fill: var(--raise, var(--card)); stroke: color-mix(in srgb, var(--fg) 25%, transparent); stroke-width: 2; }
+.cassette .tape-label { fill: color-mix(in srgb, var(--accent) 22%, var(--card)); }
+.cassette .tape-text { font: 600 10px/1 var(--font-display, inherit); fill: var(--fg); }
+.cassette .tape-window { fill: color-mix(in srgb, var(--fg) 82%, var(--bg)); }
+.cassette .tape-hub { fill: var(--card); stroke: color-mix(in srgb, var(--fg) 30%, transparent); }
+.cassette .tape-spoke { fill: color-mix(in srgb, var(--fg) 45%, transparent); }
+.cassette .tape-bottom { fill: none; stroke: color-mix(in srgb, var(--fg) 25%, transparent); stroke-width: 2; }
+.cassette.rolling .reel { animation: spin 1.4s linear infinite; }
+
+/* The song playing now turns into a spinning record in the preview list. */
+.tracks li.playing .thumb { border-radius: 50%; animation: spin 3s linear infinite;
+  -webkit-mask: radial-gradient(circle, transparent 0 7%, #000 8%); mask: radial-gradient(circle, transparent 0 7%, #000 8%); }
+.tracks li.playing .thumbbtn span { border-radius: 50%; }
+
+@media (prefers-reduced-motion: reduce) { .vinyl.spinning, .cassette.rolling .reel, .tracks li.playing .thumb { animation: none; } }
+/* Studio artist cards are record sleeves: hover and the record slides out. */
+.rsleeve { position: relative; isolation: isolate; }
+.rsleeve .arttile { position: relative; z-index: 1; }
+.sleeve-disc { position: absolute; z-index: 0; top: 4%; left: 4%; width: 92%; height: 92%; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 14%, #0b0b0b 15% 16%, transparent 17%),
+    repeating-radial-gradient(circle, #151515 0 2px, #1f1f1f 2px 3px);
+  transition: transform .35s ease; }
+.artcard:hover, .artcard:focus-within { position: relative; z-index: 2; }
+.artcard:hover .sleeve-disc, .artcard:focus-within .sleeve-disc { transform: translateX(30%) rotate(40deg); }
+@media (prefers-reduced-motion: reduce) { .sleeve-disc { transition: none; } }
+.sc-retro .sc-art { background: repeating-linear-gradient(92deg, #6b3f22 0 3px, #74462a 3px 8px, #5f371d 8px 10px); align-items: stretch; flex-direction: column; justify-content: flex-end; gap: 0; }
+.sc-retro .sc-art i { height: 6px; border-radius: 0; } .sc-retro .sc-art i:nth-child(1) { background: #e9a23b; } .sc-retro .sc-art i:nth-child(2) { background: #d9661f; } .sc-retro .sc-art i:nth-child(3) { background: #8c3b1a; }
+.sc-cafe .sc-art { background: radial-gradient(rgba(110,75,40,.1) 1px, transparent 1.6px) 0 0 / 6px 6px, #e9dcc4; flex-direction: column; align-items: stretch; justify-content: center; gap: 5px; border: 1px solid #d9c7a8; }
+.sc-cafe .sc-art i { height: 4px; background: #2b1d14; border-radius: 2px; } .sc-cafe .sc-art i:nth-child(1) { height: 9px; width: 55%; background: #8a5a3b; border-radius: 999px; } .sc-cafe .sc-art i:nth-child(3) { width: 70%; border-bottom: 1px dotted #2b1d14; height: 0; background: none; }
+/* Keep a slid-out record inside the grid so it never makes the page wider than the screen. */
+.artgrid { overflow: hidden; } /* no scrollbar of its own: it just hides what sticks out */

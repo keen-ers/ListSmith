@@ -45,7 +45,7 @@
 [data-style=desk] .seg { border-radius: 6px; }
 [data-style=desk] .seg button { box-shadow: none; }
 [data-style=desk] .seg button.on { background: var(--lcd); color: var(--led); }
-[data-style=desk] .switch, [data-style=desk] .stephead { box-shadow: none !important; }
+[data-style=desk] .switch, [data-style=desk] .stephead, [data-style=desk] .subtoggle { box-shadow: none !important; }
 [data-style=desk] .switch[aria-checked="true"] .swtrack { background: var(--led); }
 [data-style=desk] input[type=checkbox], [data-style=desk] input[type=range] { accent-color: var(--led); }
 

@@ -96,6 +96,18 @@ This uses Cloudflare Pages. The only part that runs on a server is a small funct
 
 After a code change, run `npm run deploy` again.
 
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs the app locally at http://127.0.0.1:5173 |
+| `npm run typecheck` | Checks the code for type errors |
+| `npm run build` | Type-checks, then builds the site into `dist/` |
+| `npm run preview` | Serves the built `dist/` locally |
+| `npm run clean` | Deletes `dist/` |
+| `npm run deploy` | Clean build, then uploads it to Cloudflare Pages |
+| `npm run release` | Commits, sets the version, tags, pushes to GitHub and publishes a release. It asks for everything it needs. |
+
 ## How it's organized
 
 | File | What it does |
@@ -117,7 +129,8 @@ After a code change, run `npm run deploy` again.
 | `src/lib/sync.ts`, `drive.ts`, `google.ts` | Google Drive sync and sign-in |
 | `functions/api/google/` | Google token exchange |
 | `functions/api/ai.ts` | Passes AI requests to the user's own Cloudflare account (stores nothing) |
-| `src/pages/` | Library, Vibe Builder, History and Settings |
+| `src/pages/` | Library, Vibe Builder, History and Settings (all but the Vibe Builder load when first opened) |
+| `scripts/release.mjs` | The `npm run release` helper |
 
 All music services and the weather are called straight from your browser.
 

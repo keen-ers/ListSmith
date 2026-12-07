@@ -9,6 +9,8 @@ import './styles.css';
 import './styles/studio.css';
 import './styles/liner.css';
 import './styles/desk.css';
+import './styles/retro.css';
+import './styles/cafe.css';
 import { applyTheme } from './lib/theme';
 import { captureSharedLink } from './lib/share';
 

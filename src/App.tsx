@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { canPlay, handleCallback, hasScope, hasClientId, isLoggedIn, login, resetAppChoice } from './lib/auth';
 import PlayerBar from './components/PlayerBar';
 import SyncBadge from './components/SyncBadge';
@@ -12,10 +12,11 @@ import { fillFromClips } from './lib/clip';
 import { preloadPools } from './lib/listening';
 import { startReleaseChecks } from './lib/newreleases';
 import { startAutoRefresh } from './lib/autorefresh';
-import Library from './pages/Library';
 import VibeBuilder from './pages/VibeBuilder';
-import History from './pages/History';
-import Diagnostics from './pages/Diagnostics';
+// The other tabs load the first time you open them, so the app starts faster.
+const Library = lazy(() => import('./pages/Library'));
+const History = lazy(() => import('./pages/History'));
+const Diagnostics = lazy(() => import('./pages/Diagnostics'));
 import Toaster from './components/Toast';
 import { useStyle, type Style } from './lib/theme';
 import { db, type SavedPlaylist } from './lib/db';
@@ -177,10 +178,12 @@ export default function App() {
           <button className="small primary" onClick={login}>Reconnect Spotify</button></p>
       )}
       <main>
+        <Suspense fallback={<p className="muted">Loading…</p>}>
         {tab === 'library' && <Library />}
         {tab === 'vibe' && <VibeBuilder onGo={go} />}
         {tab === 'history' && <History />}
         {tab === 'diagnostics' && <Diagnostics />}
+        </Suspense>
       </main>
       </div>
       {canPlay() && <PlayerBar />}

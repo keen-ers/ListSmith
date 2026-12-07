@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { db, deleteSynced, subcratesOf, type Artist } from '../lib/db';
 import { visibleSubs } from '../lib/subvis';
 import { onClipProgress } from '../lib/clip';
@@ -16,6 +16,9 @@ import { vibeColors } from '../lib/cover';
 
 // A steady color per artist name, for artists without a photo.
 const tint = (name: string) => { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997; return vibeColors((h % 10) / 10, ((h / 10) % 10) / 10)[1]; };
+
+/** The A–Z heading an artist goes under: its first letter, or "#" for numbers and symbols. */
+const letterOf = (name: string) => { const c = name.trim().charAt(0); return /\p{L}/u.test(c) ? c.toLocaleUpperCase() : '#'; };
 
 export default function Library() {
   const style = useStyle();
@@ -47,7 +50,9 @@ export default function Library() {
   const visible = inCrate
     .filter((a) => !showSub || subsOf(a).includes(showSub))
     .filter((a) => !find || a.name.toLowerCase().includes(find.toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    // Names that start with a number or symbol go last, under "#".
+    .sort((a, b) => (letterOf(a.name) === '#' ? 1 : 0) - (letterOf(b.name) === '#' ? 1 : 0) || a.name.localeCompare(b.name));
+  const firstHash = visible.findIndex((a) => letterOf(a.name) === '#'); // where the "#" group starts
   const inLib = new Set(artists.map((a) => a.id));
 
   // Close the search results when you click or tap anywhere else, press Escape, or clear the box.
@@ -243,8 +248,9 @@ export default function Library() {
           <table className="list cards">
             <thead><tr>{style === 'desk' && <th><span className="sr-only">Status</span></th>}<th>Artist</th><th>Crate</th><th>Sub-crates</th><th>Songs</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {visible.map((a) => (
-                <tr key={a.id}>
+              {visible.map((a, i) => (<Fragment key={a.id}>
+                {i === firstHash && <tr className="letterrow"><th colSpan={style === 'desk' ? 7 : 6}>#</th></tr>}
+                <tr>
                   {style === 'desk' && <td className="led-cell"><i className={`led ${a.importStatus}`} aria-hidden="true" /></td>}
                   <td className="name">{a.name}</td>
                   <td data-label="Crate">{crateInput(a)}</td>
@@ -253,17 +259,21 @@ export default function Library() {
                   <td data-label="Status">{status(a)}</td>
                   <td className="row actions">{actions(a)}</td>
                 </tr>
-              ))}
+              </Fragment>))}
             </tbody>
           </table>
         )}
         {style === 'studio' && (
           <ul className="artgrid">
-            {visible.map((a) => (
-              <li key={a.id} className="artcard">
-                <div className="arttile" style={a.imageUrl ? undefined : { background: tint(a.name) }}>
-                  {a.imageUrl ? <img src={a.imageUrl} alt="" /> : <span aria-hidden="true">{a.name.slice(0, 1).toUpperCase()}</span>}
-                  {a.importStatus !== 'done' && status(a)}
+            {visible.map((a, i) => (<Fragment key={a.id}>
+              {i === firstHash && <li className="letterhead" aria-hidden="true">#</li>}
+              <li className="artcard">
+                <div className="rsleeve">
+                  <span className="sleeve-disc" aria-hidden="true" />
+                  <div className="arttile" style={a.imageUrl ? undefined : { background: tint(a.name) }}>
+                    {a.imageUrl ? <img src={a.imageUrl} alt="" /> : <span aria-hidden="true">{a.name.slice(0, 1).toUpperCase()}</span>}
+                    {a.importStatus !== 'done' && status(a)}
+                  </div>
                 </div>
                 <div className="stack tight">
                   <div><b>{a.name}</b><div className="muted small">{a.trackCount != null ? `${a.featureCount}/${a.trackCount} songs` : 'Not imported'}</div></div>
@@ -272,14 +282,14 @@ export default function Library() {
                   <div className="row actions">{actions(a)}</div>
                 </div>
               </li>
-            ))}
+            </Fragment>))}
           </ul>
         )}
         {style === 'liner' && (
           <ul className="artlist">
             {visible.map((a, i) => {
-              const letter = a.name.slice(0, 1).toUpperCase();
-              const first = i === 0 || visible[i - 1].name.slice(0, 1).toUpperCase() !== letter;
+              const letter = letterOf(a.name);
+              const first = i === 0 || letterOf(visible[i - 1].name) !== letter;
               return (
                 <li key={a.id} className={first ? 'first' : undefined} data-letter={first ? letter : undefined}>
                   <span className="aname">{a.name}</span>
