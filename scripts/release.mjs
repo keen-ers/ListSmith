@@ -86,6 +86,16 @@ if (deploy) say('  • deploy the site');
 if (!(await yes('\nGo ahead?', true))) stop('Cancelled. Nothing was changed.');
 
 // --- Do it ---
+// Bring in anything pushed from elsewhere first (for example files edited on github.com), so the push isn't rejected.
+say('\nGetting the latest from GitHub…');
+git('fetch', 'origin', branch);
+if (git('rev-list', '--count', `HEAD..origin/${branch}`) !== '0') {
+  if (changes) git('stash', 'push', '--include-untracked', '-m', 'release: before pull');
+  const pulled = run('git', ['merge', '--no-edit', `origin/${branch}`], { soft: true });
+  if (changes && run('git', ['stash', 'pop'], { soft: true }) === null) stop('Your changes clash with what is on GitHub. Fix the conflicts shown by "git status", then run this again.');
+  if (pulled === null) stop('GitHub has changes that clash with yours. Fix the conflicts shown by "git status", then run this again.');
+  say('Merged in the newer changes from GitHub.');
+}
 writeFileSync('package.json', pkgText.replace(/("version"\s*:\s*")[^"]*(")/, `$1${version}$2`));
 git('add', '-A');
 git('commit', '-m', message || `Release ${tag}`);
