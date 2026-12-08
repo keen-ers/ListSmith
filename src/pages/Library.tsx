@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { db, deleteSynced, subcratesOf, type Artist } from '../lib/db';
 import { visibleSubs } from '../lib/subvis';
 import { onClipProgress } from '../lib/clip';
@@ -13,6 +13,7 @@ import Discover from '../components/Discover';
 import Skeleton from '../components/Skeleton';
 import { useStyle } from '../lib/theme';
 import { vibeColors } from '../lib/cover';
+const AudioDetails = lazy(() => import('../components/AudioDetails')); // loads only when someone opens it
 
 // A steady color per artist name, for artists without a photo.
 const tint = (name: string) => { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 997; return vibeColors((h % 10) / 10, ((h / 10) % 10) / 10)[1]; };
@@ -140,13 +141,17 @@ export default function Library() {
   );
   const songs = (a: Artist) => (a.trackCount != null ? `${a.featureCount}/${a.trackCount}` : '–');
   const status = (a: Artist) => <span className={`pill ${a.importStatus}`} title={a.importError}>{a.importStatus}</span>;
+  const [details, setDetails] = useState<Artist | null>(null); // audio details panel
+  const closeDetails = useMemo(() => () => setDetails(null), []);
   const actions = (a: Artist) => <>
+    {a.importStatus === 'done' && <button className="ghost small" onClick={() => setDetails(a)}>Details</button>}
     <button className="ghost small" disabled={busy} onClick={() => runImports([a.id])}>{a.importStatus === 'done' ? 'Refresh' : 'Import'}</button>
     <button className="ghost small" onClick={() => removeArtist(a.id)}>Remove</button>
   </>;
 
   return (
     <div className="stack">
+      {details && <Suspense fallback={null}><AudioDetails artist={details} onClose={closeDetails} /></Suspense>}
       <section className="card stack">
         <h2>Add artists</h2>
         <div ref={searchBox} className="stack tight">

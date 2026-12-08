@@ -41,6 +41,7 @@ import { camelot, mmss, PreviewHead, RangeControl, stepLabel, VibePrompt } from 
 // The vibe map only loads when you open it.
 const VibeMap = lazy(() => import('../components/VibeMap'));
 const SharePanel = lazy(() => import('../components/SharePanel'));
+const CoverEditor = lazy(() => import('../cover/CoverEditor'));
 
 type Lib = { artists: Artist[]; tracks: Track[]; features: Map<string, Features>; loaded?: boolean };
 
@@ -138,6 +139,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   const [name, setName] = usePersisted<string>(last('name'), '');
   const [isPublic, setIsPublic] = usePersisted<boolean>(last('public'), false);
   const [saved, setSaved] = usePersisted<{ id: string; url: string; ids: string } | null>(last('saved'), null);
+  const [designing, setDesigning] = useState<SavedPlaylist | null>(null);
   // First-run setup: a brand-new library starts in Simple mode with the setup card. Anyone who already has artists skips it.
   useEffect(() => {
     if (!lib.loaded || onboarded || setup) return;
@@ -906,7 +908,11 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
               {canPlay() && <button onClick={queueAll} disabled={queueing} title="Add to your Spotify queue">＋ Add to queue</button>}
               <button className="primary" onClick={save} disabled={!name}>Save to Spotify</button>
             </div>
-            {saved && <p className="ok">Saved. <a href={saved.url} target="_blank" rel="noreferrer">Open in Spotify</a></p>}
+            {saved && <p className="ok">Saved. <a href={saved.url} target="_blank" rel="noreferrer">Open in Spotify</a>{' · '}
+              <button className="bare linkish" onClick={async () => { const p = await db.playlists.get(saved.id); if (p) setDesigning(p); }}>Design a cover</button></p>}
+            {designing && <Suspense fallback={<div className="modal-back"><LogBox text="Loading the designer…" busy /></div>}>
+              <CoverEditor playlist={designing} onClose={() => setDesigning(null)} />
+            </Suspense>}
           </>
         )}
       </section>

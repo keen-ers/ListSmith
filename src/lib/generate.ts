@@ -151,6 +151,8 @@ export async function refreshPlaylist(p: SavedPlaylist, onProgress: (m: string) 
   onProgress('Updating the playlist on Spotify…');
   await replacePlaylistItems(p.spotifyId, list.map((x) => `spotify:track:${x.track.id}`));
   await db.playlists.update(p.id, { trackIds: list.map((x) => x.track.id), refreshedAt: Date.now(), refreshError: undefined });
+  // A cover made in the cover designer can be redrawn with the new songs' album covers.
+  if (p.design?.redraw) await import('../cover/save').then((m) => m.redrawAfterRefresh(p, list.map((x) => x.track.id))).catch(() => undefined);
   onProgress('');
   return list.length;
 }

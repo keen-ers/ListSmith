@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { db, deleteSynced, type SavedPlaylist } from '../lib/db';
 import { sp } from '../lib/spotify';
 import { refreshPlaylist } from '../lib/generate';
@@ -7,7 +7,9 @@ import LogBox, { Spinner } from '../components/LogBox';
 import Skeleton from '../components/Skeleton';
 import { useStyle } from '../lib/theme';
 import { vibeColors } from '../lib/cover';
+import { pullFromSpotify, remakeCover, saveDetails, setCoverFromFile } from '../lib/playlistmeta';
 import { nextRefresh, onAutoRefresh, SCHEDULE_LABELS, type Schedule } from '../lib/autorefresh';
+const CoverEditor = lazy(() => import('../cover/CoverEditor'));
 
 export default function History() {
   const style = useStyle();
@@ -29,6 +31,21 @@ export default function History() {
     } catch (e: any) { say(p.id, e.message); }
     setBusy(null);
   }
+
+  // Renames, descriptions and covers changed in Spotify show up here too.
+  const ids = lists?.map((p) => p.id).join(',');
+  useEffect(() => { if (lists?.length) pullFromSpotify(lists); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [designing, setDesigning] = useState<SavedPlaylist | null>(null);
+  const [edit, setEdit] = useState<{ id: string; name: string; description: string } | null>(null);
+  async function run(p: SavedPlaylist, label: string, fn: () => Promise<unknown>, done: string) {
+    setBusy(p.id); say(p.id, label);
+    try { await fn(); say(p.id, done); } catch (e: any) {
+      say(p.id, /401|403|scope/i.test(String(e.message)) ? `${e.message}. Reconnect Spotify in Settings and try again.` : e.message);
+    }
+    setBusy(null);
+  }
+  const saveEdit = (p: SavedPlaylist) => edit && run(p, 'Saving…', async () => { await saveDetails(p, edit.name, edit.description); setEdit(null); }, 'Saved on Spotify.');
 
   const [confirm, setConfirm] = useState<string | null>(null);
   async function remove(p: SavedPlaylist, onSpotify: boolean) {
@@ -53,12 +70,16 @@ export default function History() {
         {lists.map((p, i) => (
           <li key={p.id} className="stack tight">
             <div className="row wrap">
-              {style === 'studio' && <i className="htile" aria-hidden="true" style={{ background: vibeColors(p.settings?.vibe?.ranges.energy?.ideal, p.settings?.vibe?.ranges.valence?.ideal)[1] }} />}
+              {p.imageUrl ? <img className="hcover" src={p.imageUrl} alt="" />
+                : style === 'studio' && <i className="htile" aria-hidden="true" style={{ background: vibeColors(p.settings?.vibe?.ranges.energy?.ideal, p.settings?.vibe?.ranges.valence?.ideal)[1] }} />}
               {style === 'liner' && <span className="hno num" aria-hidden="true">{String(lists.length - i).padStart(2, '0')}</span>}
               {style === 'desk' && <i className={`led ${p.refreshError ? 'error' : p.schedule ? 'importing' : 'done'}`} aria-hidden="true" />}
               <span className="grow hname">{p.name} <span className="muted small">{p.vibe} · {p.trackIds.length} songs · {new Date(p.createdAt).toLocaleDateString()}
-                {p.refreshedAt ? ` · refreshed ${new Date(p.refreshedAt).toLocaleDateString()}` : ''}</span></span>
+                {p.refreshedAt ? ` · refreshed ${new Date(p.refreshedAt).toLocaleDateString()}` : ''}</span>
+                {p.description && <span className="hdesc small muted">{p.description}</span>}</span>
               {p.settings && <button className="small" disabled={!!busy} onClick={() => refresh(p)}>{busy === p.id ? <><Spinner />Refreshing…</> : 'Refresh'}</button>}
+              <button className="small" disabled={!!busy} aria-expanded={edit?.id === p.id}
+                onClick={() => setEdit(edit?.id === p.id ? null : { id: p.id, name: p.name, description: p.description ?? '' })}>Edit</button>
               <a href={p.url} target="_blank" rel="noreferrer">Open in Spotify</a>
               <button className="small" disabled={!!busy} onClick={() => setConfirm(confirm === p.id ? null : p.id)} aria-label={`Delete ${p.name}`}>Delete</button>
             </div>
@@ -73,6 +94,24 @@ export default function History() {
                 {p.refreshError && <span className="error">Last auto-refresh failed: {p.refreshError}</span>}
               </div>
             )}
+            {edit?.id === p.id && (
+              <div className="stack tight hedit">
+                <label className="small">Name <input value={edit.name} maxLength={100} onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && saveEdit(p)} /></label>
+                <label className="small">Description <textarea rows={2} maxLength={300} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
+                <div className="row wrap small">
+                  <button className="primary small" disabled={!!busy} onClick={() => saveEdit(p)}>Save</button>
+                  <button className="small" disabled={!!busy} onClick={() => setEdit(null)}>Cancel</button>
+                  <span className="grow" />
+                  <span className="muted">Cover:</span>
+                  <label className="button-like small filepick">Upload a picture…
+                    <input type="file" accept="image/*" hidden disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run(p, 'Uploading the cover…', () => setCoverFromFile(p, f), 'New cover set.'); }} />
+                  </label>
+                  <button className="small" disabled={!!busy} onClick={() => run(p, 'Making a cover…', () => remakeCover(p), 'New cover set.')}>Make one from the songs</button>
+                  <button className="small" disabled={!!busy} onClick={() => setDesigning(p)}>{p.design ? 'Edit my design…' : 'Design your own…'}</button>
+                </div>
+              </div>
+            )}
             {confirm === p.id && (
               <div className="row wrap small">
                 <span className="grow">Delete “{p.name}”?</span>
@@ -85,6 +124,9 @@ export default function History() {
           </li>
         ))}
       </ul>
+      {designing && <Suspense fallback={<div className="modal-back"><LogBox text="Loading the designer…" busy /></div>}>
+        <CoverEditor playlist={designing} onClose={() => setDesigning(null)} />
+      </Suspense>}
     </section>
   );
 }

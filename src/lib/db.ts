@@ -39,6 +39,8 @@ export interface SavedPlaylist {
   refreshedAt?: number;
   schedule?: 'daily' | 'weekly'; // auto-refresh (lib/autorefresh.ts)
   refreshError?: string; // why the last automatic refresh failed
+  description?: string; imageUrl?: string; // as Spotify has them now (lib/playlistmeta.ts keeps these in step)
+  design?: import('../cover/design').Design; // a cover made in the cover designer, so it can be edited or redrawn later
 }
 
 class ListSmithDB extends Dexie {
