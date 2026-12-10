@@ -13,7 +13,9 @@ export type EmojiLayer = Base & { kind: 'emoji'; char: string };
 export type TextLayer = Base & { kind: 'text'; text: string; font: FontKey; size: number; weight: number; italic: boolean; color: string; align: 'left' | 'center' | 'right';
   outline: string; outlineW: number; shadow: boolean; curve: number; spacing: number; upper: boolean };
 /** A picture: a fixed image (your photo or a chosen cover), or "slot" n = the playlist's nth album cover, filled in when drawn. */
-export type ImageLayer = Base & { kind: 'image'; src?: string; slot?: number; radius: number; round: boolean; border: string; borderW: number };
+export type ImageLayer = Base & { kind: 'image'; src?: string; slot?: number; radius: number; round: boolean; border: string; borderW: number; crop?: Crop };
+/** Which part of the picture shows in the frame: z = zoom (1 = just covers the frame), cx/cy = the picture point at the frame's center (0–1). */
+export type Crop = { z: number; cx: number; cy: number };
 export type GridLayer = Base & { kind: 'grid'; n: 2 | 3 | 4; gap: number; radius: number; start: number };
 export type Layer = ShapeLayer | IconLayer | EmojiLayer | TextLayer | ImageLayer | GridLayer;
 export type Design = { v: 1; bg: Background; layers: Layer[]; redraw: boolean };
@@ -54,7 +56,7 @@ export function loadImage(src: string) {
 export async function prepare(d: Design, covers: string[]) {
   const srcs = new Set<string>();
   for (const l of d.layers) {
-    if (l.kind === 'image') { const s = l.slot != null ? covers[l.slot % Math.max(1, covers.length)] : l.src; if (s) srcs.add(s); }
+    if (l.kind === 'image') { const s = imageSrc(l, covers); if (s) srcs.add(s); }
     if (l.kind === 'grid') covers.slice(l.start, l.start + l.n * l.n).forEach((s) => srcs.add(s));
   }
   const fonts = d.layers.filter((l): l is TextLayer => l.kind === 'text').map((l) => document.fonts?.load(`${l.italic ? 'italic ' : ''}${l.weight} 40px ${FONTS[l.font].css}`, l.text).catch(() => []));
@@ -108,18 +110,29 @@ function drawShape(g: CanvasRenderingContext2D, l: ShapeLayer) {
   if (l.strokeW > 0) { shapePath(g, l); g.strokeStyle = l.stroke; g.lineWidth = l.strokeW; g.stroke(); }
 }
 
+/** Where the picture sits in a w×h frame: s = scale, sx/sy/sw/sh = the part of the picture that shows. */
+export function cropRect(iw: number, ih: number, w: number, h: number, crop?: Crop) {
+  const s = Math.max(w / iw, h / ih) * Math.max(1, crop?.z ?? 1), sw = w / s, sh = h / s;
+  const sx = Math.min(iw - sw, Math.max(0, (crop?.cx ?? 0.5) * iw - sw / 2)), sy = Math.min(ih - sh, Math.max(0, (crop?.cy ?? 0.5) * ih - sh / 2));
+  return { s, sx, sy, sw, sh };
+}
+export const imageSrc = (l: ImageLayer, covers: string[]) => (l.slot != null ? covers[l.slot % Math.max(1, covers.length)] : l.src);
 function fitCover(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
   const s = Math.max(w / img.width, h / img.height), sw = w / s, sh = h / s;
   g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
 }
-async function drawImageLayer(g: CanvasRenderingContext2D, l: ImageLayer, covers: string[]) {
-  const src = l.slot != null ? covers[l.slot % Math.max(1, covers.length)] : l.src;
+async function drawImageLayer(g: CanvasRenderingContext2D, l: ImageLayer, covers: string[], ghost = false) {
+  const src = imageSrc(l, covers);
   const img = src ? await loadImage(src) : null;
   const { w, h } = l, x = -w / 2, y = -h / 2;
+  const c = img && cropRect(img.width, img.height, w, h, l.crop);
+  if (img && c && ghost) { // while cropping: the hidden parts, faded
+    g.save(); g.globalAlpha *= 0.35; g.drawImage(img, x - c.sx * c.s, y - c.sy * c.s, img.width * c.s, img.height * c.s); g.restore();
+  }
   g.save(); g.beginPath();
   if (l.round) g.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); else g.roundRect(x, y, w, h, Math.min(l.radius, w / 2, h / 2));
   g.clip();
-  if (img) fitCover(g, img, x, y, w, h); else { g.fillStyle = 'rgba(128,128,128,.35)'; g.fillRect(x, y, w, h); }
+  if (img && c) g.drawImage(img, c.sx, c.sy, c.sw, c.sh, x, y, w, h); else { g.fillStyle = 'rgba(128,128,128,.35)'; g.fillRect(x, y, w, h); }
   g.restore();
   if (l.borderW > 0) { g.beginPath(); if (l.round) g.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); else g.roundRect(x, y, w, h, Math.min(l.radius, w / 2, h / 2)); g.strokeStyle = l.border; g.lineWidth = l.borderW; g.stroke(); }
 }
@@ -163,7 +176,7 @@ function drawText(g: CanvasRenderingContext2D, l: TextLayer) {
 }
 
 /** Draws the design on a canvas of any size. covers = the playlist's album covers, used by grids and cover slots. */
-export async function render(canvas: HTMLCanvasElement, d: Design, covers: string[], opts: { skip?: string } = {}) {
+export async function render(canvas: HTMLCanvasElement, d: Design, covers: string[], opts: { skip?: string; cropping?: string } = {}) {
   await prepare(d, covers);
   const g = canvas.getContext('2d')!;
   const s = canvas.width / BOARD;
@@ -178,7 +191,7 @@ export async function render(canvas: HTMLCanvasElement, d: Design, covers: strin
     else if (l.kind === 'icon') drawIcon(g, l.icon, l.w, l.h, l.color, l.weight);
     else if (l.kind === 'emoji') { g.font = `${Math.min(l.w, l.h) * 0.86}px ${EMOJI_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(l.char, 0, Math.min(l.w, l.h) * 0.04); }
     else if (l.kind === 'text') drawText(g, l);
-    else if (l.kind === 'image') await drawImageLayer(g, l, covers);
+    else if (l.kind === 'image') await drawImageLayer(g, l, covers, l.id === opts.cropping);
     else if (l.kind === 'grid') await drawGrid(g, l, covers);
     g.restore();
   }

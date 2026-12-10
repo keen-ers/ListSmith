@@ -568,6 +568,20 @@ tr.letterrow th { text-align: left; font-weight: 700; color: var(--muted); paddi
 .ce-h.rot { top: -34px; left: calc(50% - 8px); cursor: grab; background: #2f8cff; }
 .ce-h.rot::after { content: ''; position: absolute; left: 6px; top: 14px; width: 2px; height: 18px; background: #2f8cff; }
 .ce-guide { position: absolute; background: #ff3d8b; pointer-events: none; }
+.ce-stage.cropping { cursor: move; }
+.ce-sel.crop { outline: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.35);
+  background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)) 33.33% 0 / 1px 100% no-repeat, linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)) 66.66% 0 / 1px 100% no-repeat,
+    linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)) 0 33.33% / 100% 1px no-repeat, linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.5)) 0 66.66% / 100% 1px no-repeat; }
+.ce-c { position: absolute; pointer-events: auto; touch-action: none; background: #fff; border: 1px solid rgba(0,0,0,.5); }
+.ce-c.t, .ce-c.b { width: 28px; height: 6px; left: calc(50% - 14px); cursor: ns-resize; }
+.ce-c.l, .ce-c.r { width: 6px; height: 28px; top: calc(50% - 14px); cursor: ew-resize; }
+.ce-c.t { top: -4px; } .ce-c.b { bottom: -4px; } .ce-c.l { left: -4px; } .ce-c.r { right: -4px; }
+.ce-c.tl, .ce-c.tr, .ce-c.bl, .ce-c.br { width: 16px; height: 16px; background: none; border: 0; }
+.ce-c.tl { top: -5px; left: -5px; border-top: 5px solid #fff; border-left: 5px solid #fff; cursor: nwse-resize; }
+.ce-c.tr { top: -5px; right: -5px; border-top: 5px solid #fff; border-right: 5px solid #fff; cursor: nesw-resize; }
+.ce-c.bl { bottom: -5px; left: -5px; border-bottom: 5px solid #fff; border-left: 5px solid #fff; cursor: nesw-resize; }
+.ce-c.br { bottom: -5px; right: -5px; border-bottom: 5px solid #fff; border-right: 5px solid #fff; cursor: nwse-resize; }
+@media (pointer: coarse) { .ce-c.tl, .ce-c.tr, .ce-c.bl, .ce-c.br { width: 24px; height: 24px; } .ce-c.t, .ce-c.b { height: 10px; } .ce-c.l, .ce-c.r { width: 10px; } }
 .ce-guide.v { top: 0; bottom: 0; width: 1px; }
 .ce-guide.h { left: 0; right: 0; height: 1px; }
 .ce-panel { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: .7rem; padding-right: .2rem; }

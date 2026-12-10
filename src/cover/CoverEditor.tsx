@@ -4,7 +4,7 @@ import { db, type Album, type SavedPlaylist } from '../lib/db';
 import { vibeColors } from '../lib/cover';
 import { hasScope } from '../lib/auth';
 import { Spinner } from '../components/LogBox';
-import { BOARD, blankDesign, FONTS, newLayer, render, uid, type Design, type FontKey, type Layer, type Pattern, type ShapeKind, type TextLayer } from './design';
+import { BOARD, blankDesign, cropRect, FONTS, imageSrc, loadImage, newLayer, render, uid, type Design, type FontKey, type ImageLayer, type Layer, type Pattern, type ShapeKind, type TextLayer } from './design';
 import { drawIcon, ICON_NAMES, ICONS } from './icons';
 import { TEMPLATES } from './templates';
 import { coversFor, saveDesign } from './save';
@@ -68,12 +68,14 @@ export default function CoverEditor({ playlist, onClose }: { playlist: SavedPlay
   const [saving, setSaving] = useState(false);
   const [libFind, setLibFind] = useState('');
   const [libAlbums, setLibAlbums] = useState<(Album & { artist: string })[]>([]);
+  const [crop, setCrop] = useState<{ id: string; w: number; h: number } | null>(null); // the picture being cropped, and its size
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => { coversFor(playlist.trackIds).then(setCovers); }, [playlist.trackIds]);
   // Draw whenever anything changes (images are cached, so this is quick).
-  useEffect(() => { if (canvas.current) render(canvas.current, design, covers); }, [design, covers]);
+  useEffect(() => { if (canvas.current) render(canvas.current, design, covers, { cropping: crop?.id }); }, [design, covers, crop]);
+  useEffect(() => { if (crop && crop.id !== sel) setCrop(null); }, [sel, crop]);
 
   const commit = useCallback((next: Design) => { setPast((p) => [...p.slice(-59), design]); setFuture([]); setDesign(next); }, [design]);
   const undo = () => { if (!past.length) return; setFuture((f) => [design, ...f]); setDesign(past[past.length - 1]); setPast((p) => p.slice(0, -1)); };
@@ -132,7 +134,57 @@ export default function CoverEditor({ playlist, onClose }: { playlist: SavedPlay
     };
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
   }
-  const onStageDown = (e: React.PointerEvent) => { const l = hit(toBoard(e)); setSel(l?.id ?? null); if (l) { setTab('edit'); drag(e, 'move', l); } };
+  const onStageDown = (e: React.PointerEvent) => { if (cropping) return cropDrag(e, 'pan', cropping); const l = hit(toBoard(e)); setSel(l?.id ?? null); if (l) { setTab('edit'); drag(e, 'move', l); } };
+
+  // ----- cropping: the picture stays put while the frame's edges move, or the picture slides under the frame -----
+  const cropping = layer?.kind === 'image' && crop?.id === layer.id ? layer : null;
+  async function startCrop(l: ImageLayer) {
+    const src = imageSrc(l, covers), img = src ? await loadImage(src) : null;
+    if (img) { setSel(l.id); setTab('edit'); setCrop({ id: l.id, w: img.width, h: img.height }); }
+  }
+  type Edge = 'pan' | 'l' | 'r' | 't' | 'b' | 'tl' | 'tr' | 'bl' | 'br';
+  function cropDrag(e: React.PointerEvent, mode: Edge, l0: ImageLayer) {
+    if (!crop) return;
+    e.preventDefault(); e.stopPropagation();
+    const { w: iw, h: ih } = crop, start = toBoard(e), snapshot = design, a = (l0.rot * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const c = cropRect(iw, ih, l0.w, l0.h, l0.crop), MIN = 20;
+    // everything in the frame's own (unrotated) space, centered on the frame
+    const f0 = { L: -l0.w / 2, R: l0.w / 2, T: -l0.h / 2, B: l0.h / 2, IL: -l0.w / 2 - c.sx * c.s, IT: -l0.h / 2 - c.sy * c.s, IW: iw * c.s, IH: ih * c.s };
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    let changed = false;
+    const onMove = (ev: PointerEvent) => {
+      const p = toBoard(ev), dx = p.x - start.x, dy = p.y - start.y, lx = dx * cos + dy * sin, ly = -dx * sin + dy * cos;
+      const f = { ...f0 }; changed = true;
+      if (mode === 'pan') { f.IL = clamp(f0.IL + lx, f0.R - f0.IW, f0.L); f.IT = clamp(f0.IT + ly, f0.B - f0.IH, f0.T); }
+      if (mode.includes('l')) f.L = clamp(f0.L + lx, f0.IL, f0.R - MIN);
+      if (mode.includes('r')) f.R = clamp(f0.R + lx, f0.L + MIN, f0.IL + f0.IW);
+      if (mode.includes('t')) f.T = clamp(f0.T + ly, f0.IT, f0.B - MIN);
+      if (mode.includes('b')) f.B = clamp(f0.B + ly, f0.T + MIN, f0.IT + f0.IH);
+      const w = f.R - f.L, h = f.B - f.T, mx = (f.L + f.R) / 2, my = (f.T + f.B) / 2;
+      const cx = l0.x + l0.w / 2 + mx * cos - my * sin, cy = l0.y + l0.h / 2 + mx * sin + my * cos;
+      const z = f.IW / iw / Math.max(w / iw, h / ih);
+      const ch: Partial<ImageLayer> = { x: cx - w / 2, y: cy - h / 2, w, h, crop: { z, cx: (mx - f.IL) / f.IW, cy: (my - f.IT) / f.IH } };
+      setDesign({ ...snapshot, layers: snapshot.layers.map((l) => (l.id === l0.id ? ({ ...l, ...ch } as Layer) : l)) });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp);
+      if (changed) { setPast((p) => [...p.slice(-59), snapshot]); setFuture([]); }
+    };
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+  }
+  /** Turns a picture into the background: fills the cover, goes to the bottom, and is locked so it doesn't move by accident. */
+  function makeBackground(l: ImageLayer) {
+    const bgl: ImageLayer = { ...l, x: 0, y: 0, w: BOARD, h: BOARD, rot: 0, round: false, radius: 0, borderW: 0, locked: true };
+    commit({ ...design, layers: [bgl, ...design.layers.filter((x) => x.id !== l.id)] }); setSel(l.id); setTab('edit');
+  }
+  const addBackground = (o: Partial<ImageLayer>) => { const l = newLayer.image({ ...o, x: 0, y: 0, w: BOARD, h: BOARD, locked: true }); commit({ ...design, layers: [l, ...design.layers] }); setSel(l.id); setTab('edit'); };
+  const isBackground = (l: Layer) => l.kind === 'image' && l.x === 0 && l.y === 0 && l.w === BOARD && l.h === BOARD && !l.rot;
+  /** Back to the whole picture, in a frame of its own shape. */
+  function resetCrop(l: ImageLayer) {
+    if (!crop) return patch(l.id, { crop: undefined });
+    const k = Math.sqrt((l.w * l.h) / (crop.w * crop.h)), w = crop.w * k, h = crop.h * k;
+    patch(l.id, { crop: undefined, w, h, x: l.x + (l.w - w) / 2, y: l.y + (l.h - h) / 2 });
+  }
 
   // ----- keyboard -----
   useEffect(() => {
@@ -142,6 +194,7 @@ export default function CoverEditor({ playlist, onClose }: { playlist: SavedPlay
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if ((e.key === 'Escape' || e.key === 'Enter') && crop) { setCrop(null); return; }
       if (e.key === 'Escape') { sel ? setSel(null) : onClose(); return; }
       if (!layer) return;
       if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(layer); return; }
@@ -200,13 +253,15 @@ export default function CoverEditor({ playlist, onClose }: { playlist: SavedPlay
         {msg && <p className="small log">{msg}</p>}
         <div className="ce-body">
           <div className="ce-left">
-            <div className="ce-stage" ref={stage} onPointerDown={onStageDown}>
+            <div className={`ce-stage${cropping ? ' cropping' : ''}`} ref={stage} onPointerDown={onStageDown}
+              onDoubleClick={(e) => { const l = hit(toBoard(e)); if (l?.kind === 'image' && !cropping) startCrop(l); }}>
               <canvas ref={canvas} width={800} height={800} />
               {guides.v != null && <i className="ce-guide v" style={{ left: `${guides.v / 10}%` }} />}
               {guides.h != null && <i className="ce-guide h" style={{ top: `${guides.h / 10}%` }} />}
               {box && layer && (
-                <div className={`ce-sel${layer.locked ? ' locked' : ''}`} style={box}>
-                  {!layer.locked && <>
+                <div className={`ce-sel${layer.locked ? ' locked' : ''}${cropping ? ' crop' : ''}`} style={box}>
+                  {cropping ? (['tl', 't', 'tr', 'l', 'r', 'bl', 'b', 'br'] as const).map((k) => <span key={k} className={`ce-c ${k}`} onPointerDown={(e) => cropDrag(e, k, cropping)} />)
+                  : !layer.locked && <>
                     <span className="ce-h rot" title="Rotate" onPointerDown={(e) => drag(e, 'rotate', layer)} />
                     <span className="ce-h br" title="Resize" onPointerDown={(e) => drag(e, 'scale', layer)} />
                     <span className="ce-h r" title="Width" onPointerDown={(e) => drag(e, 'width', layer)} />
@@ -269,6 +324,13 @@ export default function CoverEditor({ playlist, onClose }: { playlist: SavedPlay
                 {bg.kind === 'gradient' && <Num label="Direction" value={bg.angle} min={0} max={360} step={5} suffix="°" onChange={(v) => setBg({ angle: v })} />}
                 <label className="small">Pattern <select value={bg.pattern} onChange={(e) => setBg({ pattern: e.target.value as Pattern })}>{PATTERNS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
                 {bg.pattern !== 'none' && <><Color title="Pattern color" value={bg.pc} onChange={(c) => setBg({ pc: c })} /><Num label="Pattern strength" value={bg.pa} min={0.02} max={1} step={0.02} onChange={(v) => setBg({ pa: v })} /></>}
+                <p className="subhead">Picture</p>
+                <div className="row wrap">
+                  <label className="button-like small filepick">Upload…<input type="file" accept="image/*" hidden onChange={async (e) => {
+                    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; addBackground({ src: (await photoToDataUrl(f)).src });
+                  }} /></label>
+                </div>
+                {covers.length > 0 && <div className="ce-covers">{covers.slice(0, 16).map((u, i) => <button key={u} title={`Cover #${i + 1}`} onClick={() => addBackground({ slot: i })}><img src={u} alt="" /></button>)}</div>}
               </div>
             )}
 
@@ -304,6 +366,12 @@ export default function CoverEditor({ playlist, onClose }: { playlist: SavedPlay
                 </>}
                 {layer.kind === 'emoji' && <label className="small row">Emoji <input value={layer.char} maxLength={8} onChange={(e) => patch(layer.id, { char: e.target.value })} /></label>}
                 {layer.kind === 'image' && <>
+                  {cropping ? <div className="ce-cropbar stack tight">
+                    <Num label="Zoom" value={Math.round((layer.crop?.z ?? 1) * 100) / 100} min={1} max={5} step={0.05} onChange={(v) => patch(layer.id, { crop: { cx: 0.5, cy: 0.5, ...layer.crop, z: v } })} />
+                    <span className="small muted">Drag the picture to move it. Pull the edges to crop.</span>
+                    <div className="row wrap"><button className="small" onClick={() => resetCrop(layer)}>Reset</button><button className="primary small" onClick={() => setCrop(null)}>Done</button></div>
+                  </div> : <div className="row wrap"><button className="small" onClick={() => startCrop(layer)}>Crop</button>
+                    {!isBackground(layer) && <button className="small" onClick={() => makeBackground(layer)}>Make background</button>}</div>}
                   {layer.slot != null && <label className="small">Which cover <select value={layer.slot} onChange={(e) => patch(layer.id, { slot: +e.target.value })}>{Array.from({ length: Math.max(1, Math.min(16, covers.length)) }, (_, i) => <option key={i} value={i}>#{i + 1}</option>)}</select></label>}
                   <label className="small"><input type="checkbox" checked={layer.round} onChange={(e) => patch(layer.id, { round: e.target.checked })} /> Circle</label>
                   {!layer.round && <Num label="Rounded corners" value={layer.radius} min={0} max={300} onChange={(v) => patch(layer.id, { radius: v })} />}
