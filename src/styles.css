@@ -607,3 +607,9 @@ tr.letterrow th { text-align: left; font-weight: 700; color: var(--muted); paddi
 button.linkish { text-decoration: underline; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .ce-panel > * { flex-shrink: 0; }
 .ce .ce-tpl, .ce .ce-icons button, .ce .ce-emoji button, .ce .ce-covers button { border-radius: 10px; min-height: 0; }
+
+/* Spotify credit (Developer Policy II.4). Icon stays green and at least 21 px. */
+.spicon { flex: none; width: 21px; height: 21px; display: block; }
+.onspotify { display: inline-flex; align-items: center; gap: .35rem; vertical-align: middle; text-decoration: none; }
+.onspotify.icononly { padding: .2rem; border-radius: 999px; line-height: 0; }
+.onspotify.icononly:hover, .onspotify.icononly:focus-visible { background: color-mix(in srgb, currentColor 12%, transparent); }

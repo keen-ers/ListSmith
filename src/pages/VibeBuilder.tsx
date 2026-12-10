@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { db, deleteSynced, type JournalRow, type Artist, type Features, type SavedPlaylist, type SavedVibe, type Track } from '../lib/db';
 import { customFrom, describeVibe, FLOW_LABELS, LABELS, PRESETS, presetOf, SCALE, type FeatureKey, type Flow, type Scored, type Vibe } from '../lib/vibes';
 import { importMany } from '../lib/importer';
 import { lastRange, loadPool, RANGE_LABELS, rememberRange, SOURCE_LABELS, type Pool, type PoolRange, type Source } from '../lib/listening';
 import { createPlaylist } from '../lib/spotify';
 import { type HolidayMode } from '../lib/filters';
-import { build, closestAlbums, crateOfTrack, gatherCandidates, MIN_SCORE, minOf, STRICT_MAX, STRICT_MIN, subsOfTrack as subsOfT, withHits, type AlbumPick, type Settings } from '../lib/generate';
+import { build, closestAlbums, crateOfTrack, filterTracks, scoreTracks, MIN_SCORE, minOf, STRICT_MAX, STRICT_MIN, subsOfTrack as subsOfT, withHits, type AlbumPick, type Settings } from '../lib/generate';
 import { parseVibeText, type Parsed } from '../lib/vibetext';
 import { aiParseVibe } from '../lib/aivibe';
 import { AI_VIBEBOX, hasAI } from '../lib/cfai';
@@ -37,6 +37,7 @@ import { clearPendingShare, fromSettings, pendingShare, type SharedVibe } from '
 import { me } from '../lib/spotify';
 import { byRhythm, logVibeUse, RHYTHM_ON } from '../lib/rhythm';
 import { Cassette } from '../components/Retro';
+import { OnSpotify } from '../components/SpotifyMark';
 import { camelot, mmss, PreviewHead, RangeControl, stepLabel, VibePrompt } from '../components/Styled';
 // The vibe map only loads when you open it.
 const VibeMap = lazy(() => import('../components/VibeMap'));
@@ -52,7 +53,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       db.artists.toArray(), db.tracks.where('isMain').equals(1).toArray(), db.features.where('status').equals('ok').toArray(),
     ]);
     return { artists, tracks, features: new Map(features.map((f) => [f.id, f])), loaded: true };
-  }, [], { artists: [], tracks: [], features: new Map() });
+  }, [], { artists: [], tracks: [], features: new Map() }, { tables: ['artists', 'tracks', 'features'], ms: 4000 });
 
   const savedVibes = useLive(() => db.vibes.toArray(), [], [] as SavedVibe[]);
   const savedLists = useLive(() => db.playlists.toArray(), [], [] as SavedPlaylist[]);
@@ -228,9 +229,16 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
     length: byTime ? minutes : length, byTime, perArtist: perArtistOn ? perArtist : 999, spacing, hits, flowOn, flow, years: yearFilter, languages,
     strict, minScore, artists: onlyArtists.filter((id) => artistById.has(id)),
   };
-  const candidates = useMemo(() => gatherCandidates(sourceTracks, lib.features, artistById, settings, blocked),
+  // Filtering (crates, languages, years...) is the slow part, so it only re-runs when a filter changes.
+  // Moving a vibe slider just re-scores the songs that passed, and React may hold that back a frame
+  // (useDeferredValue) so the slider itself stays smooth.
+  const filtered = useMemo(() => filterTracks(sourceTracks, artistById, settings, blocked),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lib.features, sourceTracks, artistById, subMode, holiday, allowExplicit, activeSel.join('|'), offSubs, vibe, blocked, languages.join(','), skipLive, skipRemix, fullLength, yearFilter?.join('-'), onlyArtists.join(','), strict]);
+    [sourceTracks, artistById, subMode, holiday, allowExplicit, activeSel.join('|'), offSubs, blocked, languages.join(','), skipLive, skipRemix, fullLength, yearFilter?.join('-'), onlyArtists.join(',')]);
+  const slowVibe = useDeferredValue(vibe);
+  const candidates = useMemo(() => scoreTracks(filtered, lib.features, { ...settings, vibe: slowVibe, strict }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filtered, lib.features, slowVibe, strict]);
   const minEff = minOf(settings);
   const described = describeVibe(vibe);
 
@@ -808,12 +816,14 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
               const url = a.album.id.startsWith('rb:') ? undefined : `https://open.spotify.com/album/${a.album.id}`;
               return (
                 <div key={a.album.id} className={i === 0 ? 'row best' : 'row runner'}>
-                  {a.album.imageUrl && <img src={a.album.imageUrl} alt="" className={i === 0 ? 'cover' : 'thumb'} />}
+                  {a.album.imageUrl && (url ? <a href={url} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true"><img src={a.album.imageUrl} alt="" className={i === 0 ? 'cover' : 'thumb'} /></a>
+                    : <img src={a.album.imageUrl} alt="" className={i === 0 ? 'cover' : 'thumb'} />)}
                   <div className="grow minw0">
                     {url ? <a href={url} target="_blank" rel="noreferrer"><b>{a.album.name}</b></a> : <b>{a.album.name}</b>}
                     <div className="muted small">{a.artistName}{a.album.releaseDate ? ` · ${a.album.releaseDate.slice(0, 4)}` : ''} · {a.fit} of {a.total} songs fit</div>
                   </div>
                   <span className="num small" title="How well the whole album fits">{Math.round(a.match * 100)}%</span>
+                  <OnSpotify kind="album" url={url} name={a.album.name} />
                 </div>
               );
             })}
@@ -876,6 +886,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
                   </>}
                   {style !== 'classic' && <span className="cell dur num">{mmss(s.track.durationMs || 0)}</span>}
                   <div className="row tight">
+                    <OnSpotify kind="track" id={s.track.id} name={s.track.name} />
                     <button className={pinned.includes(s.track.id) ? 'ghost small icon pin on' : 'ghost small icon pin'} onClick={() => togglePin(s.track.id)}
                       aria-pressed={pinned.includes(s.track.id)} aria-label={`Pin ${s.track.name}`} title="Pin: keep this song">📌</button>
                     <button className={preview.id === s.track.id ? 'ghost small icon on' : 'ghost small icon'} onClick={() => togglePreview(s.track)}

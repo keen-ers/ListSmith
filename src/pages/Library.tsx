@@ -11,6 +11,7 @@ import LogBox, { Spinner } from '../components/LogBox';
 import LibraryStats from '../components/LibraryStats';
 import Discover from '../components/Discover';
 import Skeleton from '../components/Skeleton';
+import { OnSpotify } from '../components/SpotifyMark';
 import { useStyle } from '../lib/theme';
 import { vibeColors } from '../lib/cover';
 const AudioDetails = lazy(() => import('../components/AudioDetails')); // loads only when someone opens it
@@ -23,7 +24,7 @@ const letterOf = (name: string) => { const c = name.trim().charAt(0); return /\p
 
 export default function Library() {
   const style = useStyle();
-  const artists = useLive(() => db.artists.orderBy('crate').toArray(), [], [] as Artist[]);
+  const artists = useLive(() => db.artists.orderBy('crate').toArray(), [], [] as Artist[], { tables: ['artists'], ms: 1500 });
   const loaded = useLive(() => db.artists.count().then(() => true), [], false);
   const [q, setQ] = useState('');
   const [results, setResults] = useState<any[]>([]);
@@ -42,7 +43,7 @@ export default function Library() {
   const [show, setShow] = useState<string>(''); // '' = all crates, '-' = no crate
   const [showSub, setShowSub] = useState('');
   const [find, setFind] = useState('');
-  const unknownExplicit = useLive(() => db.tracks.filter((t) => t.explicit === undefined).count(), [], 0);
+  const unknownExplicit = useLive(() => db.tracks.filter((t) => t.explicit === undefined).count(), [], 0, { tables: ['tracks'], ms: 10000 });
   const inCrate = artists.filter((a) => (show === '' ? true : show === '-' ? !a.crate : a.crate === show));
   const shownSubs = useMemo(() => visibleSubs(artists), [artists]);
   const subsOf = (a: Artist) => shownSubs.get(a.id) ?? subcratesOf(a);
@@ -144,6 +145,7 @@ export default function Library() {
   const [details, setDetails] = useState<Artist | null>(null); // audio details panel
   const closeDetails = useMemo(() => () => setDetails(null), []);
   const actions = (a: Artist) => <>
+    <OnSpotify kind="artist" id={a.id} name={a.name} />
     {a.importStatus === 'done' && <button className="ghost small" onClick={() => setDetails(a)}>Details</button>}
     <button className="ghost small" disabled={busy} onClick={() => runImports([a.id])}>{a.importStatus === 'done' ? 'Refresh' : 'Import'}</button>
     <button className="ghost small" onClick={() => removeArtist(a.id)}>Remove</button>
@@ -170,6 +172,7 @@ export default function Library() {
               <li key={a.id} className="row">
                 {a.images?.[2] && <img src={a.images[2].url} alt="" className="thumb" />}
                 <span className="grow">{a.name} <span className="muted small">{a.genres?.slice(0, 3).join(', ')}</span></span>
+                <OnSpotify kind="artist" id={a.id} name={a.name} />
                 <button disabled={inLib.has(a.id)} onClick={() => addArtist(a, crate)}>{inLib.has(a.id) ? 'Added' : 'Add'}</button>
               </li>
             ))}

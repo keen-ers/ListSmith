@@ -9,6 +9,7 @@ import { useStyle } from '../lib/theme';
 import { vibeColors } from '../lib/cover';
 import { pullFromSpotify, remakeCover, saveDetails, setCoverFromFile } from '../lib/playlistmeta';
 import { nextRefresh, onAutoRefresh, SCHEDULE_LABELS, type Schedule } from '../lib/autorefresh';
+import { OnSpotify } from '../components/SpotifyMark';
 const CoverEditor = lazy(() => import('../cover/CoverEditor'));
 
 export default function History() {
@@ -80,7 +81,7 @@ export default function History() {
               {p.settings && <button className="small" disabled={!!busy} onClick={() => refresh(p)}>{busy === p.id ? <><Spinner />Refreshing…</> : 'Refresh'}</button>}
               <button className="small" disabled={!!busy} aria-expanded={edit?.id === p.id}
                 onClick={() => setEdit(edit?.id === p.id ? null : { id: p.id, name: p.name, description: p.description ?? '' })}>Edit</button>
-              <a href={p.url} target="_blank" rel="noreferrer">Open in Spotify</a>
+              <OnSpotify kind="playlist" url={p.url} name={p.name} label="Open Spotify" />
               <button className="small" disabled={!!busy} onClick={() => setConfirm(confirm === p.id ? null : p.id)} aria-label={`Delete ${p.name}`}>Delete</button>
             </div>
             {p.settings && (

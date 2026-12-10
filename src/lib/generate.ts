@@ -34,6 +34,11 @@ export const subsOfTrack = (t: Track, artists: Map<string, Artist>) => { const s
 
 /** Songs that pass the crate and song filters, scored against the vibe. */
 export function gatherCandidates(tracks: Track[], features: Map<string, Features>, artists: Map<string, Artist>, s: Settings, blocked: Blocked = EMPTY): Scored[] {
+  return scoreTracks(filterTracks(tracks, artists, s, blocked), features, s);
+}
+
+/** The filter half of gatherCandidates: everything that doesn't depend on the vibe sliders. */
+export function filterTracks(tracks: Track[], artists: Map<string, Artist>, s: Settings, blocked: Blocked = EMPTY): Track[] {
   const present = new Set(tracks.map((t) => crateOfTrack(t, artists)));
   const sel = s.crates.filter((c) => present.has(c));
   const shown = sel.length ? new Set(sel) : present;
@@ -54,7 +59,12 @@ export function gatherCandidates(tracks: Track[], features: Map<string, Features
     .filter((t) => s.fullLength === false || !(t.durationMs > 0 && t.durationMs < 60_000))
     .filter((t) => s.holiday === 'include' || (s.holiday === 'only') === isHoliday(t))
     .filter((t) => s.allowExplicit || !t.explicit)
-    .filter((t) => !s.years || (t.releaseYear >= s.years[0] && t.releaseYear <= s.years[1]))
+    .filter((t) => !s.years || (t.releaseYear >= s.years[0] && t.releaseYear <= s.years[1]));
+}
+
+/** The scoring half of gatherCandidates: songs with audio data, scored against the vibe. */
+export function scoreTracks(tracks: Track[], features: Map<string, Features>, s: Pick<Settings, 'vibe' | 'strict'>): Scored[] {
+  return tracks
     .flatMap((t) => { const f = features.get(t.id); return f && (!s.strict || inRanges(f, s.vibe)) ? [{ track: t, f, score: scoreTrack(f, s.vibe) }] : []; });
 }
 
