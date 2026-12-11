@@ -181,7 +181,7 @@ export default function App() {
         <Suspense fallback={<p className="muted">Loading…</p>}>
         {tab === 'library' && <Library />}
         {tab === 'vibe' && <VibeBuilder onGo={go} />}
-        {tab === 'history' && <History />}
+        {tab === 'history' && <History onGo={go} />}
         {tab === 'diagnostics' && <Diagnostics />}
         </Suspense>
       </main>

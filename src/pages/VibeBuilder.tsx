@@ -1,6 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { db, deleteSynced, type JournalRow, type Artist, type Features, type SavedPlaylist, type SavedVibe, type Track } from '../lib/db';
-import { customFrom, describeVibe, FLOW_LABELS, LABELS, PRESETS, presetOf, SCALE, type FeatureKey, type Flow, type Scored, type Vibe } from '../lib/vibes';
+import { customFrom, describeVibe, FLOW_LABELS, LABELS, PRESETS, presetOf, SCALE, scoreTrack, type FeatureKey, type Flow, type Scored, type Vibe } from '../lib/vibes';
 import { importMany } from '../lib/importer';
 import { lastRange, loadPool, RANGE_LABELS, rememberRange, SOURCE_LABELS, type Pool, type PoolRange, type Source } from '../lib/listening';
 import { createPlaylist } from '../lib/spotify';
@@ -28,6 +28,8 @@ import Skeleton from '../components/Skeleton';
 import { toast } from '../components/Toast';
 import { onPreview, togglePreview } from '../lib/preview';
 import { uploadCover } from '../lib/cover';
+import { updateSavedPlaylist } from '../lib/playlistmeta';
+import { takeEditRequest } from '../lib/editsettings';
 import { hasScope, login } from '../lib/auth';
 import { unblock } from '../lib/blocks';
 import { blockedFrom, blockTrack, isBlocked } from '../lib/blocks';
@@ -141,6 +143,9 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
   const [isPublic, setIsPublic] = usePersisted<boolean>(last('public'), false);
   const [saved, setSaved] = usePersisted<{ id: string; url: string; ids: string } | null>(last('saved'), null);
   const [designing, setDesigning] = useState<SavedPlaylist | null>(null);
+  // A saved playlist whose settings are open here (from History → Edit settings).
+  const [editing, setEditing] = usePersisted<{ id: string; name: string } | null>(last('editing'), null);
+  const editingList = editing ? savedLists.find((p) => p.id === editing.id) : undefined;
   // First-run setup: a brand-new library starts in Simple mode with the setup card. Anyone who already has artists skips it.
   useEffect(() => {
     if (!lib.loaded || onboarded || setup) return;
@@ -321,6 +326,38 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
     setOffSubs(new Set()); setSkipLive(true); setSkipRemix(true); setFullLength(true); setAllowExplicit(true); setHoliday('skip'); setYears(null);
     setPerArtistOn(false); setSpacing(1); setHits(0); setFlowOn(false); setWantAlbum(false); setAlbumPicks(null);
   }
+  // Puts a saved playlist's settings back into the builder. Languages stay as this device has them, like Refresh.
+  function applySettings(s: Settings) {
+    setSource(s.source); setRange_(s.range);
+    setSelCrates(s.crates); setOffList(s.offSubs); setSubMode(s.subMode);
+    setSkipLive(s.skipLive); setSkipRemix(s.skipRemix); setFullLength(s.fullLength !== false); setHoliday(s.holiday); setAllowExplicit(s.allowExplicit);
+    setVibe(structuredClone(s.vibe));
+    setByTime(s.byTime); if (s.byTime) setMinutes(s.length); else setLength(s.length);
+    setPerArtistOn(s.perArtist < 999); if (s.perArtist < 999) setPerArtist(s.perArtist);
+    setSpacing(s.spacing); setHits(s.hits); setFlowOn(s.flowOn); setFlow(s.flow); setYears(s.years ?? null);
+    setStrict(!!s.strict); setMinScore(s.minScore ?? MIN_SCORE); setOnlyArtists(s.artists ?? []);
+    setWantAlbum(false); setAlbumPicks(null); setLeaveOut(null);
+  }
+  useEffect(() => {
+    const id = takeEditRequest();
+    if (!id) return;
+    (async () => {
+      const p = await db.playlists.get(id);
+      if (!p?.settings) return;
+      applySettings(p.settings);
+      // Show the songs it has now, so you can see what changes when you generate again.
+      const [ts, fs] = await Promise.all([db.tracks.bulkGet(p.trackIds), db.features.bulkGet(p.trackIds)]);
+      setList(p.trackIds.flatMap((_, i): Scored[] => {
+        const t = ts[i], f = fs[i];
+        return t && f?.status === 'ok' ? [{ track: t, f, score: scoreTrack(f, p.settings!.vibe) }] : [];
+      }));
+      setPinned(p.pinned ?? []); setName(p.name); setSaved(null); setMsg('');
+      setEditing({ id: p.id, name: p.name });
+      setAdvanced(true); setOpen1(true); setOpen2(true); setOpen3(true);
+      window.scrollTo({ top: 0 });
+    })().catch((e) => setMsg(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A friend's shared vibe: their sliders, plus the genres you also have and their length and filters.
   function useShared(sv: SharedVibe) {
     setVibe(structuredClone(sv.vibe));
@@ -379,7 +416,7 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       if (window.matchMedia('(max-width: 860px)').matches) setTimeout(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
       const base = vibe.name === 'Custom' || vibe.name.endsWith('(custom)') ? described.name : vibe.name;
       if (out.length) logVibeUse({ ...vibe, name: vibe.name === 'Custom' ? described.name : vibe.name }).catch(() => undefined); // remembered by day and time
-      setName(`${base} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
+      if (!editingList) setName(`${base} · ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
       const total = out.reduce((a, s) => a + (s.track.durationMs || 0), 0) / 60000;
       if (byTime ? total < minutes - 5 : out.length < length) {
         setMsg(`Only ${byTime ? `${Math.round(total)} minutes` : `${out.length} songs`} matched. Widen the sliders, raise or turn off “Max per artist”, or add more songs to pick from.`);
@@ -463,10 +500,25 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
       const res = await createPlaylist(name, desc, isPublic, list.map((s) => `spotify:track:${s.track.id}`));
       await db.playlists.put({ id: res.id, spotifyId: res.id, url: res.url, name, vibe: vibe.name, trackIds: list.map((s) => s.track.id), createdAt: Date.now(),
         settings: structuredClone(settings), pinned: pinned.filter((id) => list.some((s) => s.track.id === id)) });
-      setSaved({ ...res, ids: list.map((s) => s.track.id).join(',') }); setMsg('');
-      toast('Saved to Spotify.');
+      setSaved({ ...res, ids: list.map((s) => s.track.id).join(',') }); setMsg(''); setEditing(null);
+      toast(editingList ? 'Saved as a new playlist on Spotify.' : 'Saved to Spotify.');
       if (withCover && hasScope('ugc-image-upload')) uploadCover(res.id, list, name).catch((e) => toast(`Saved, but the cover art didn't upload: ${e.message}`));
     } catch (e: any) { setMsg(e.message); }
+  }
+
+  // Edit settings: put the new songs and settings into the playlist you opened, instead of making a new one.
+  async function updateExisting() {
+    const p = editingList;
+    if (!p) return;
+    setMsg(`Updating “${p.name}” on Spotify…`);
+    try {
+      const ids = list.map((s) => s.track.id);
+      await updateSavedPlaylist(p, { name, vibe: vibe.name, trackIds: ids, settings: structuredClone(settings), pinned: pinned.filter((id) => ids.includes(id)), sentence: described.sentence });
+      setSaved({ id: p.id, url: p.url, ids: ids.join(',') }); setMsg(''); setEditing(null);
+      toast(`Updated “${name.trim() || p.name}” on Spotify.`);
+    } catch (e: any) {
+      setMsg(/401|403|scope/i.test(String(e.message)) ? `${e.message}. Reconnect Spotify in Settings and try again.` : e.message);
+    }
   }
 
   // Classic keeps the vibe box at the top of the left column; the other styles put it across the top.
@@ -511,6 +563,15 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
     <div className="builder">
       {style !== 'classic' && promptCard}
       <div className="stack builder-left">
+      {editingList && (
+        <section className="card stack shared-in editing-in">
+          <h2>Editing “{editingList.name}”</h2>
+          <p className="small">Change any settings and press Generate. Then update this playlist, or save the result as a new one.</p>
+          <div className="row wrap small">
+            <button className="small" onClick={() => { setEditing(null); toast('Stopped editing. Saving now makes a new playlist.'); }}>Stop editing</button>
+          </div>
+        </section>
+      )}
       {incoming && lib.loaded && (
         <section className="card stack shared-in">
           <h2>{incoming.from ? `${incoming.from} shared a vibe` : 'A vibe was shared with you'}</h2>
@@ -917,7 +978,10 @@ export default function VibeBuilder({ onGo }: { onGo?: (t: 'library' | 'diagnost
               {!hasScope('ugc-image-upload') && <button className="ghost small" onClick={login} title="Spotify needs to allow uploading cover images once">Allow cover art</button>}
               {canPlay() && <button onClick={() => play(0)}>▶ Play</button>}
               {canPlay() && <button onClick={queueAll} disabled={queueing} title="Add to your Spotify queue">＋ Add to queue</button>}
-              <button className="primary" onClick={save} disabled={!name}>Save to Spotify</button>
+              {editingList ? <>
+                <button className="primary" onClick={updateExisting} disabled={!list.length} title={`Replace the songs and settings of “${editingList.name}”`}>Update playlist</button>
+                <button onClick={save} disabled={!name} title="Keep the original and save these songs as another playlist">Save as new</button>
+              </> : <button className="primary" onClick={save} disabled={!name}>Save to Spotify</button>}
             </div>
             {saved && <p className="ok">Saved. <a href={saved.url} target="_blank" rel="noreferrer">Open in Spotify</a>{' · '}
               <button className="bare linkish" onClick={async () => { const p = await db.playlists.get(saved.id); if (p) setDesigning(p); }}>Design a cover</button></p>}

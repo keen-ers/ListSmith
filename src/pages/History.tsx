@@ -10,9 +10,10 @@ import { vibeColors } from '../lib/cover';
 import { pullFromSpotify, remakeCover, saveDetails, setCoverFromFile } from '../lib/playlistmeta';
 import { nextRefresh, onAutoRefresh, SCHEDULE_LABELS, type Schedule } from '../lib/autorefresh';
 import { OnSpotify } from '../components/SpotifyMark';
+import { requestEdit } from '../lib/editsettings';
 const CoverEditor = lazy(() => import('../cover/CoverEditor'));
 
-export default function History() {
+export default function History({ onGo }: { onGo?: (t: 'vibe') => void }) {
   const style = useStyle();
   const lists = useLive(() => db.playlists.orderBy('createdAt').reverse().toArray(), [], null as SavedPlaylist[] | null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export default function History() {
     <section className="card stack">
       <h2>Saved playlists</h2>
       {lists.length === 0 && <p className="muted">Playlists you save to Spotify show up here.</p>}
-      {lists.some((p) => p.settings) && <p className="muted small">Refresh remakes a playlist with the same settings and keeps pinned songs. Auto-refresh runs when the app is open.</p>}
+      {lists.some((p) => p.settings) && <p className="muted small">Refresh remakes a playlist with the same settings and keeps pinned songs. Edit settings opens them in the builder, where you can update the playlist or save a new one. Auto-refresh runs when the app is open.</p>}
       {auto && <LogBox text={auto} busy className="small" />}
       <ul className={`results hist hist-${style}`}>
         {lists.map((p, i) => (
@@ -79,6 +80,8 @@ export default function History() {
                 {p.refreshedAt ? ` · refreshed ${new Date(p.refreshedAt).toLocaleDateString()}` : ''}</span>
                 {p.description && <span className="hdesc small muted">{p.description}</span>}</span>
               {p.settings && <button className="small" disabled={!!busy} onClick={() => refresh(p)}>{busy === p.id ? <><Spinner />Refreshing…</> : 'Refresh'}</button>}
+              {p.settings && onGo && <button className="small" disabled={!!busy} title="Open its settings in the builder to change them"
+                onClick={() => { requestEdit(p.id); onGo('vibe'); }}>Edit settings</button>}
               <button className="small" disabled={!!busy} aria-expanded={edit?.id === p.id}
                 onClick={() => setEdit(edit?.id === p.id ? null : { id: p.id, name: p.name, description: p.description ?? '' })}>Edit</button>
               <OnSpotify kind="playlist" url={p.url} name={p.name} label="Open Spotify" />

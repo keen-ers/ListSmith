@@ -120,7 +120,14 @@ export const syncState = { applyingRemote: false, onLocalChange: () => {} };
 for (const name of Object.keys(SYNCED) as SyncedName[]) {
   const t = syncTable(name);
   t.hook('creating', (_pk, obj: any) => { if (!syncState.applyingRemote) { obj._u = Date.now(); queueMicrotask(syncState.onLocalChange); } });
-  t.hook('updating', () => (syncState.applyingRemote ? undefined : (queueMicrotask(syncState.onLocalChange), { _u: Date.now() })));
+  t.hook('updating', (mods: any, _pk, obj: any) => {
+    if (syncState.applyingRemote) return undefined;
+    // Saving the same values again isn't a change, so it doesn't make sync upload anything.
+    const same = Object.keys(mods).every((k) => k === '_u' || JSON.stringify(Dexie.getByKeyPath(obj, k)) === JSON.stringify(mods[k]));
+    if (same) return { _u: obj._u };
+    queueMicrotask(syncState.onLocalChange);
+    return { _u: Date.now() };
+  });
 }
 
 /** Deletes rows and remembers the deletion so other devices delete them too. */

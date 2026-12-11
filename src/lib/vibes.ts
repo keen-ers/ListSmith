@@ -267,10 +267,19 @@ export function orderByFlow(list: Scored[], flow: Flow, gap = 1): Scored[] {
   } else targets = list.map(() => v[v.length >> 1]);
   const spread = Math.max(0.05, v[v.length - 1] - v[0]);
   const energyW = flow === 'even' ? 0.5 : 3;
+  // Even: each song's energy stays close to the one before it. Small steps are nearly free, so the
+  // playlist can drift gently and key/tempo still pick among nearby songs; big jumps cost a lot.
+  const stepCost = (a: Scored, b: Scored) => {
+    const step = Math.abs(intensity(a.f) - intensity(b.f)) / spread;
+    return step * 0.5 + Math.max(0, step - 0.1) * 6;
+  };
   const place = (s: Scored, i: number, order: Scored[]) => {
     let cost = (energyW * Math.abs(intensity(s.f) - targets[i])) / spread;
     const prev = order[i - 1];
-    if (prev) cost += keyCost(prev.f, s.f) * 0.5 + tempoCost(prev.f, s.f) * 0.5;
+    if (prev) {
+      cost += keyCost(prev.f, s.f) * 0.5 + tempoCost(prev.f, s.f) * 0.5;
+      if (flow === 'even') cost += stepCost(prev, s);
+    }
     for (let k = Math.max(0, i - gap); k < i; k++) if (order[k].track.artistId === s.track.artistId) cost += 5; // spacing wins unless impossible
     return cost;
   };

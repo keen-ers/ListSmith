@@ -1,6 +1,7 @@
 // Keeps saved playlists' name, description and cover in step with Spotify, and changes them from the app.
 import { db, type SavedPlaylist } from './db';
-import { sp } from './spotify';
+import { replacePlaylistItems, sp } from './spotify';
+import type { Settings } from './generate';
 import { uploadCover } from './cover';
 import type { Scored } from './vibes';
 
@@ -58,4 +59,20 @@ export async function remakeCover(p: SavedPlaylist) {
   const list = tracks.flatMap((t, i) => (t ? [{ track: t, f: feats[i] ?? ({} as any), score: 1 } as Scored] : []));
   await uploadCover(p.spotifyId, list, p.name);
   await fetchCover(p);
+}
+
+/**
+ * Puts new songs and settings into a saved playlist on Spotify. It keeps its link, followers and cover
+ * (a cover from the designer set to redraw gets the new songs' album art). A description ListSmith wrote
+ * is rewritten for the new vibe; one you wrote yourself is kept.
+ */
+export async function updateSavedPlaylist(p: SavedPlaylist, next: { name: string; vibe: string; trackIds: string[]; settings: Settings; pinned: string[]; sentence: string }) {
+  if (!next.trackIds.length) throw new Error('There are no songs to put in it. Generate first.');
+  await replacePlaylistItems(p.spotifyId, next.trackIds.map((id) => `spotify:track:${id}`));
+  const ours = !p.description || p.description.startsWith('Made with ListSmith');
+  const description = ours ? `Made with ListSmith · ${next.sentence}` : p.description!;
+  const name = next.name.trim() || p.name;
+  if (name !== p.name || description !== (p.description ?? '')) await saveDetails(p, name, description);
+  await db.playlists.update(p.id, { vibe: next.vibe, trackIds: next.trackIds, settings: next.settings, pinned: next.pinned, refreshedAt: Date.now(), refreshError: undefined });
+  if (p.design?.redraw) await import('../cover/save').then((m) => m.redrawAfterRefresh(p, next.trackIds)).catch(() => undefined);
 }

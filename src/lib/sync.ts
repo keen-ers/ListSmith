@@ -8,6 +8,9 @@
 //   ls1.<device>.s00 … s15   library, split in 16 parts by artist (sx: audio data for songs outside it)
 //   ls1.<device>.meta        saved vibes, playlists, never-play list, vibe history by day and time, deletions
 //   ls1.<device>.settings    settings
+//   ls1.<device>.d<time>     just what changed in one sync. Other devices read only these small files
+//                            when they catch up; after enough of them pile up they're folded into the
+//                            parts above and deleted.
 //   ls1.wiped                written by "Delete my data", so other devices clear themselves too
 //   ls1.backup-…             a full copy, taken when the first device starts syncing
 import { db, syncState, syncTable, SYNCED, type SyncedName, type Tombstone } from './db';
@@ -29,7 +32,8 @@ const LS = {
   device: 'listsmith.deviceId',
   pushed: 'listsmith.drive.pushedAt', // newest local change already uploaded
   seen: 'listsmith.drive.seen', // other devices' files already merged: id -> modifiedTime
-  dirty: 'listsmith.drive.dirty', // parts that still need uploading
+  dirty: 'listsmith.drive.dirty', // parts that still need rewriting (their changes are in change files until then)
+  metaDirty: 'listsmith.drive.metaDirty', // the same for the meta file
   snap: 'listsmith.drive.settings', // settings as last merged: key -> { v, u }
   wipedAt: 'listsmith.drive.wipedAt', // the last "Delete my data" note this device has acted on
 };
@@ -44,7 +48,7 @@ function deviceId(): string {
 
 /** Forget what was synced, so the next sync downloads everything again (after "Clear this device"). */
 export function resetSyncCursor() {
-  for (const k of [LS.pushed, LS.seen, LS.dirty, LS.snap]) setJ(k, undefined);
+  for (const k of [LS.pushed, LS.seen, LS.dirty, LS.metaDirty, LS.snap]) setJ(k, undefined);
 }
 
 // Leftovers from the old Cloudflare database sync, which Drive replaced.
@@ -94,7 +98,15 @@ const LIB = ['artists', 'albums', 'tracks', 'features'] as const;
 type LibName = typeof LIB[number];
 const META = ['playlists', 'vibes', 'blocks', 'journal'] as const;
 const partName = (dev: string, n: number) => `ls1.${dev}.${n === EXTRA ? 'sx' : `s${String(n).padStart(2, '0')}`}`;
-const partNum = (name: string) => { const m = name.match(/\.s(\d\d|x)$/); return m ? (m[1] === 'x' ? EXTRA : Number(m[1])) : -1; };
+// Change files: ls1.<device>.d<time in base 36>. Folded into the parts once there are this many or they get this big.
+const isChange = (name: string) => /\.d[0-9a-z]+$/.test(name);
+const FOLD_COUNT = 30, FOLD_BYTES = 4_000_000;
+const SYNC_FILE = /^ls1\..+\.(s\d\d|sx|meta|settings|d[0-9a-z]+)$/;
+/** Runs jobs a few at a time. */
+async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
+}
 
 /** Which parts these changed rows belong to. */
 async function partsFor(t: LibName, rows: any[], into: Set<number>) {
@@ -183,6 +195,8 @@ async function applyIncoming(inc: Incoming, applied: Map<string, number>) {
 
 // ---------- the sync itself ----------
 let running: Promise<void> | null = null;
+// What the last sync brought in. A change can land in Drive just after a sync starts; this keeps it from being sent back next time.
+let lastApplied = new Map<string, number>();
 export function syncNow(): Promise<void> {
   if (!isGoogleSignedIn()) {
     emit({ state: 'signin', message: 'Sign in with Google to sync' });
@@ -213,7 +227,7 @@ async function doSync() {
     }
 
     // Does your Drive already hold a copy from another device?
-    const hasCopy = files.some((f) => !f.name.startsWith(`ls1.${dev}.`) && /^ls1\..+\.(s\d\d|sx|meta|settings)$/.test(f.name));
+    const hasCopy = files.some((f) => !f.name.startsWith(`ls1.${dev}.`) && SYNC_FILE.test(f.name));
 
     // The first device to sync: keep a full copy in Drive before anything else happens.
     if (!hasCopy && !getJ<number>(LS.pushed, 0) && await db.artists.count()) {
@@ -226,19 +240,21 @@ async function doSync() {
 
     // 1. Bring in what other devices changed.
     const seen = getJ<Record<string, string>>(LS.seen, {});
-    const others = files.filter((f) => f.name.startsWith('ls1.') && !f.name.startsWith(`ls1.${dev}.`) && /\.(s\d\d|sx|meta|settings)$/.test(f.name) && seen[f.id] !== f.modifiedTime);
+    const others = files.filter((f) => !f.name.startsWith(`ls1.${dev}.`) && SYNC_FILE.test(f.name) && seen[f.id] !== f.modifiedTime);
     const snap = getJ<Record<string, Setting>>(LS.snap, {});
     const localSettingChange = settingsChangedHere(snap, !getJ<number>(LS.pushed, 0) && !Object.keys(snap).length); // before merging, so local edits get their own time
     const inc: Incoming = { lib: { artists: [], albums: [], tracks: [], features: [] }, meta: {}, tombs: [] };
     let done = 0;
-    for (const f of others) {
-      if (others.length > 3) progress(`Downloading ${++done} of ${others.length}`);
+    await pool(others, 4, async (f) => {
       const data = await readFile(f.id);
-      if (!data) continue;
-      if (f.name.endsWith('.settings')) mergeSettings(snap, data.settings);
-      else if (f.name.endsWith('.meta')) { for (const t of META) inc.meta[t] = [...(inc.meta[t] ?? []), ...(data[t] ?? [])]; inc.tombs.push(...(data.tombstones ?? [])); }
-      else for (const t of LIB) inc.lib[t].push(...(data[t] ?? []));
-    }
+      if (others.length > 3) progress(`Downloading ${++done} of ${others.length}`);
+      if (!data) return;
+      if (f.name.endsWith('.settings')) { mergeSettings(snap, data.settings); return; }
+      // Parts hold library tables, the meta file holds the rest, and change files can hold any of them.
+      for (const t of LIB) if (data[t]) inc.lib[t].push(...data[t]);
+      for (const t of META) if (data[t]) (inc.meta[t] ??= []).push(...data[t]);
+      if (data.tombstones) inc.tombs.push(...data.tombstones);
+    });
     // What Drive already has, so a device's first sync only uploads what's missing or newer.
     const inDrive = new Map<string, number>();
     const note = (t: string, rows: any[]) => rows.forEach((r) => { const k = `${t}:${r.id}`; if ((inDrive.get(k) ?? -1) < (r._u ?? 0)) inDrive.set(k, r._u ?? 0); });
@@ -249,55 +265,74 @@ async function doSync() {
     if (others.length) { progress('Merging…'); await applyIncoming(inc, applied); }
     setJ(LS.snap, snap);
 
-    // 2. Upload this device's changes: only the parts that changed (all of them the first time).
+    // 2. Upload this device's changes. Normally that's one small change file with just the changed
+    //    records; the full parts are only rewritten now and then, when the change files pile up.
     const startedAt = Date.now();
     const pushed = getJ<number>(LS.pushed, 0);
     const mine = new Map(files.filter((f) => f.name.startsWith(`ls1.${dev}.`)).map((f) => [f.name, f]));
     const dirty = new Set<number>(getJ<number[]>(LS.dirty, []));
-    let metaDirty = false;
-    if (!pushed && !hasCopy) { for (let n = 0; n <= EXTRA; n++) dirty.add(n); metaDirty = true; } // the first device: everything
-    else if (!pushed) {
-      // Joining an existing Drive copy: only what this device has that Drive doesn't (or has older).
-      const newer = (t: string, r: any) => (r._u ?? 0) > (inDrive.get(`${t}:${r.id}`) ?? -1);
-      for (const t of LIB) {
-        const rows = (await syncTable(t).toArray()).filter((r: any) => newer(t, r));
-        if (rows.length) await partsFor(t, rows, dirty);
-      }
-      for (const t of META) if ((await syncTable(t).toArray()).some((r: any) => newer(t, r))) metaDirty = true;
-      for (const t of await db.tombstones.toArray()) if (t.u > (inDrive.get(`tomb:${t.key}`) ?? -1)) { metaDirty = true; if (t.tbl === 'artists') dirty.add(hash(t.id)); }
-    } else {
-      for (const t of LIB) {
-        const rows = (await syncTable(t).where('_u').above(pushed).toArray()).filter((r: any) => applied.get(`${t}:${r.id}`) !== r._u);
-        if (rows.length) await partsFor(t, rows, dirty);
-      }
-      for (const t of META) if (await syncTable(t).where('_u').above(pushed).filter((r: any) => applied.get(`${t}:${r.id}`) !== r._u).count()) metaDirty = true;
-      const tombs = await db.tombstones.where('u').above(pushed).toArray();
-      if (tombs.length) metaDirty = true;
-      for (const t of tombs) if (t.tbl === 'artists') dirty.add(hash(t.id));
-    }
-    setJ(LS.dirty, [...dirty]);
-
+    let metaDirty = getJ<boolean>(LS.metaDirty, false);
     const uploads: { name: string; data: () => Promise<unknown> }[] = [];
-    if (dirty.size) {
-      const parts = await buildParts(dirty);
-      for (const [n, p] of parts) uploads.push({ name: partName(dev, n), data: async () => p });
+
+    if (!pushed && !hasCopy) {
+      // The first device: everything, as full parts.
+      for (let n = 0; n <= EXTRA; n++) dirty.add(n);
+      metaDirty = true;
+    } else {
+      // Joining an existing Drive copy: only what this device has that Drive doesn't (or has older).
+      // After that: what changed here since the last upload, minus what just came from other devices.
+      const isNew = pushed
+        ? (t: string, r: any) => (r._u ?? 0) > pushed && (applied.get(`${t}:${r.id}`) ?? lastApplied.get(`${t}:${r.id}`)) !== r._u
+        : (t: string, r: any) => (r._u ?? 0) > (inDrive.get(`${t}:${r.id}`) ?? -1);
+      const change: Record<string, any[]> = {};
+      for (const t of [...LIB, ...META]) {
+        const rows = (pushed ? await syncTable(t).where('_u').above(pushed).toArray() : await syncTable(t).toArray()).filter((r: any) => isNew(t, r));
+        if (!rows.length) continue;
+        change[t] = rows;
+        if ((LIB as readonly string[]).includes(t)) await partsFor(t as LibName, rows, dirty); else metaDirty = true;
+      }
+      const tombs = (pushed ? await db.tombstones.where('u').above(pushed).toArray() : await db.tombstones.toArray())
+        .filter((t) => t.u > (inDrive.get(`tomb:${t.key}`) ?? -1));
+      if (tombs.length) {
+        change.tombstones = tombs; metaDirty = true;
+        for (const t of tombs) if (t.tbl === 'artists') dirty.add(hash(t.id));
+      }
+      if (Object.keys(change).length) uploads.push({ name: `ls1.${dev}.d${startedAt.toString(36)}`, data: async () => change });
     }
-    if (metaDirty) uploads.push({ name: `ls1.${dev}.meta`, data: buildMeta });
+
+    // Fold the change files into the parts when there are many of them, or on the very first upload.
+    const changes = [...mine.values()].filter((f) => isChange(f.name));
+    const changeBytes = changes.reduce((n, f) => n + Number(f.size ?? 0), 0);
+    const fold = (!pushed && !hasCopy) || changes.length + uploads.length > FOLD_COUNT || changeBytes > FOLD_BYTES;
+    if (fold) {
+      uploads.length = 0; // the parts will hold these changes
+      if (dirty.size) { const parts = await buildParts(dirty); for (const [n, p] of parts) uploads.push({ name: partName(dev, n), data: async () => p }); }
+      if (metaDirty) uploads.push({ name: `ls1.${dev}.meta`, data: buildMeta });
+    }
     // On a device's first sync, its settings only go up if it has some your Drive copy doesn't.
     const settingsDirty = localSettingChange && (pushed || !hasCopy || Object.values(snap).some((x) => x.u === 1));
     if (settingsDirty) uploads.push({ name: `ls1.${dev}.settings`, data: async () => ({ settings: snap }) });
+
     let up = 0;
-    for (const u of uploads) {
-      if (uploads.length > 3) progress(`Uploading ${++up} of ${uploads.length}`);
+    await pool(uploads, 3, async (u) => {
       const f = await writeFile(u.name, await u.data(), mine.get(u.name)?.id);
+      if (uploads.length > 3) progress(`Uploading ${++up} of ${uploads.length}`);
       mine.set(u.name, f);
-      const n = partNum(u.name);
-      if (n >= 0) { dirty.delete(n); setJ(LS.dirty, [...dirty]); }
+    });
+    if (fold) {
+      // Everything in the old change files is in the parts now.
+      await pool(changes, 3, async (f) => { await deleteFile(f.id); mine.delete(f.name); });
+      dirty.clear(); metaDirty = false;
     }
+    setJ(LS.dirty, [...dirty]);
+    setJ(LS.metaDirty, metaDirty);
     // Only now count the downloads as merged, so an interrupted sync simply repeats them.
     for (const f of others) seen[f.id] = f.modifiedTime;
+    const exists = new Set(files.map((f) => f.id));
+    for (const id of Object.keys(seen)) if (!exists.has(id)) delete seen[id]; // folded change files
     setJ(LS.seen, seen);
     setJ(LS.pushed, startedAt);
+    lastApplied = applied;
     emit({ state: 'idle', at: Date.now() });
   } catch (e: any) {
     if (e instanceof GoogleNeeded) emit({ state: e.need, at: status.at, message: e.message });
